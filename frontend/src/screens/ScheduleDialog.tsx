@@ -7,13 +7,36 @@ import {
   Label,
   Modal,
   RadioCard,
+  useEdificeClient,
+  useToast,
 } from '@open-ent/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { getGrains, getSections, scheduleSimpleSubject, scheduleSubject } from '../api';
+import {
+  createDiaryHomework,
+  getDiarySubjects,
+  getGrains,
+  getSections,
+  scheduleSimpleSubject,
+  scheduleSubject,
+  sendSchoolbookGroupMessages,
+} from '../api';
+import {
+  emptyNoticeChoices,
+  NoticeChoices,
+  noticeBlocker,
+  NoticeOptions,
+} from '../features/NoticeOptions';
 import { RecipientPicker } from '../features/RecipientPicker';
+import {
+  diaryHomeworkBodies,
+  noticeDescription,
+  NoticeReport,
+  reportHasProblem,
+  schoolbookBody,
+} from '../notices';
 import {
   areDatesValid,
   buildScheduleBody,
@@ -26,7 +49,7 @@ import {
   ScheduleOptions,
   scheduleBlocker,
 } from '../schedule';
-import { Subject } from '../types';
+import { ScheduledAt, Subject } from '../types';
 import { formatDate, fromDateInputValue, toDateInputValue } from '../utils';
 
 /** Les quatre étapes de l'ancienne fenêtre. Un sujet « simple » n'a pas de type à choisir. */
@@ -62,12 +85,24 @@ export function ScheduleDialog({
 }) {
   const { t } = useTranslation(['exercizer', 'common']);
   const id = useId();
+  const toast = useToast();
+  const { user } = useEdificeClient();
   const isSimple = subject.type === 'simple';
 
   const [step, setStep] = useState<Step>(isSimple ? 'recipients' : 'type');
   const [groups, setGroups] = useState<PickedGroup[]>([]);
   const [users, setUsers] = useState<PickedUser[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notices, setNoticesState] = useState<NoticeChoices>(() => {
+    const initial = emptyNoticeChoices();
+    initial.schoolbook.subject = t('exercizer.notice.schoolbook.subject.default', {
+      title: subject.title,
+    });
+    initial.schoolbook.body = t('exercizer.notice.schoolbook.body.default');
+    return initial;
+  });
+  // Stable : le bloc « Prévenir aussi » l'appelle depuis un effet.
+  const setNotices = useCallback((next: NoticeChoices) => setNoticesState(next), []);
   const [options, setOptions] = useState<ScheduleOptions>({
     mode: 'classic',
     beginDate: new Date(),
@@ -107,6 +142,17 @@ export function ScheduleDialog({
 
   const scheduledAt = useMemo(() => buildScheduledAt(groups, users), [groups, users]);
   const recipientsOk = hasRecipients(scheduledAt);
+  const groupNames = useMemo(() => groups.map((group) => group.name), [groups]);
+  const groupStructureNames = useMemo(
+    () => groups.map((group) => group.structureName ?? '').filter(Boolean),
+    [groups],
+  );
+  const isTraining = !isSimple && options.mode === 'training';
+  const blockingNotice = noticeBlocker(notices, {
+    isTraining,
+    hasGroups: groups.length > 0,
+  });
+  const diaryOn = notices.diary.enabled && !isTraining && groups.length > 0;
   const datesOk =
     options.mode === 'training' ||
     areDatesValid(
@@ -117,23 +163,55 @@ export function ScheduleDialog({
 
   const submit = useMutation({
     mutationFn: async () => {
-      if (isSimple) {
-        return scheduleSimpleSubject(
-          subject.id,
-          buildSimpleScheduleBody(subject, options, scheduledAt),
-        );
-      }
-      return scheduleSubject(
-        subject.id,
-        buildScheduleBody(
+      const created = isSimple
+        ? await scheduleSimpleSubject(
+            subject.id,
+            buildSimpleScheduleBody(subject, options, scheduledAt),
+          )
+        : await scheduleSubject(
+            subject.id,
+            buildScheduleBody(
+              subject,
+              { ...options, displayMode: withSections ? options.displayMode : 'grain' },
+              scheduledAt,
+              grains,
+            ),
+          );
+      // La distribution est faite : ce qui suit ne doit jamais la faire passer pour un échec.
+      const period = isTraining
+        ? undefined
+        : t('exercizer.notice.period', {
+            begin: formatDate(options.beginDate.toISOString()),
+            end: formatDate(options.dueDate.toISOString()),
+          });
+      const report = await sendNotices({
+        notices: { ...notices, diary: { ...notices.diary, enabled: diaryOn } },
+        scheduledAt,
+        dueDate: options.dueDate,
+        // L'établissement des groupes choisis, sinon le premier du compte.
+        fallbackStructureId:
+          user?.structures?.[
+            Math.max(
+              0,
+              (user?.structureNames ?? []).findIndex((name) => groupStructureNames.includes(name)),
+            )
+          ] ?? '',
+        description: noticeDescription(
           subject,
-          { ...options, displayMode: withSections ? options.displayMode : 'grain' },
-          scheduledAt,
-          grains,
+          { intro: t('exercizer.notice.intro'), period },
+          window.location.origin,
         ),
-      );
+      });
+      return { created, report };
     },
-    onSuccess: (created) => onScheduled(created?.id ?? 0),
+    onSuccess: ({ created, report }) => {
+      const message = reportMessage(report, t);
+      if (message) {
+        if (reportHasProblem(report)) toast.warning(message, { duration: 10000 });
+        else toast.success(message);
+      }
+      onScheduled(created?.id ?? 0);
+    },
     onError: () => setError(t('exercizer.error')),
   });
 
@@ -298,6 +376,16 @@ export function ScheduleDialog({
               </>
             )}
 
+            <NoticeOptions
+              value={notices}
+              onChange={setNotices}
+              groupNames={groupNames}
+              groupStructureNames={groupStructureNames}
+              hasIndividualUsers={scheduledAt.userList.length > 0}
+              isTraining={isTraining}
+            />
+            {blockingNotice && <Alert type="warning">{t(blockingNotice)}</Alert>}
+
             {!datesOk && (
               <Alert type="warning">
                 {t(
@@ -339,6 +427,16 @@ export function ScheduleDialog({
                 {scheduledAt.exclude?.map((user) => user.name).join(', ')}
               </p>
             )}
+            {diaryOn && (
+              <p className="mb-0" data-testid="notice-confirm-diary">
+                {t('exercizer.notice.confirm.diary', { count: notices.diary.audienceIds.length })}
+              </p>
+            )}
+            {notices.schoolbook.enabled && (
+              <p className="mb-0" data-testid="notice-confirm-schoolbook">
+                {t('exercizer.notice.confirm.schoolbook')}
+              </p>
+            )}
             {!recipientsOk && (
               <Alert type="warning">{t('exercizer.scheduled.subject.search')}</Alert>
             )}
@@ -356,7 +454,7 @@ export function ScheduleDialog({
             disabled={
               !!blocker ||
               (step === 'recipients' && !recipientsOk) ||
-              (step === 'options' && !datesOk)
+              (step === 'options' && (!datesOk || !!blockingNotice))
             }
             onClick={() => setStep(nextStep(step, isSimple))}
           >
@@ -367,7 +465,7 @@ export function ScheduleDialog({
             color="primary"
             variant="filled"
             isLoading={submit.isPending}
-            disabled={!!blocker || !recipientsOk || !datesOk}
+            disabled={!!blocker || !recipientsOk || !datesOk || !!blockingNotice}
             onClick={() => submit.mutate()}
           >
             {t('exercizer.schedule')}
@@ -376,6 +474,121 @@ export function ScheduleDialog({
       </Modal.Footer>
     </Modal>
   );
+}
+
+/**
+ * Envois dans le cahier de textes et le carnet de liaison, APRÈS la distribution. Chacun est
+ * indépendant : un échec ici est rapporté, il n'annule rien.
+ */
+async function sendNotices({
+  notices,
+  scheduledAt,
+  dueDate,
+  fallbackStructureId,
+  description,
+}: {
+  notices: NoticeChoices;
+  scheduledAt: ScheduledAt;
+  dueDate: Date;
+  fallbackStructureId: string;
+  description: string;
+}): Promise<NoticeReport> {
+  const report: NoticeReport = {};
+  const structureId = notices.diary.structureId || fallbackStructureId;
+
+  if (notices.diary.enabled) {
+    report.diary = { created: 0, failed: 0 };
+    try {
+      // La matière choisie est relue dans la liste (cache de React Query côté écran) : il faut
+      // savoir si c'est un intitulé libre, que le serveur attend sous une autre forme.
+      const subjects = await getDiarySubjects(structureId);
+      const picked = subjects.find((s) => s.id === notices.diary.subjectKey);
+      if (!picked) throw new Error('subject');
+      const bodies = diaryHomeworkBodies(
+        {
+          structureId,
+          subject: picked,
+          typeId: Number(notices.diary.typeId),
+          audienceIds: notices.diary.audienceIds,
+          published: notices.diary.published,
+        },
+        dueDate,
+        description,
+      );
+      for (const body of bodies) {
+        try {
+          await createDiaryHomework(body);
+          report.diary.created += 1;
+        } catch {
+          report.diary.failed += 1;
+        }
+      }
+    } catch {
+      report.diary.failed = Math.max(1, notices.diary.audienceIds.length);
+    }
+  }
+
+  if (notices.schoolbook.enabled) {
+    try {
+      const html =
+        notices.schoolbook.body
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => `<p>${escapeText(line)}</p>`)
+          .join('') + description;
+      const result = await sendSchoolbookGroupMessages(
+        schoolbookBody(
+          scheduledAt,
+          { subject: notices.schoolbook.subject.trim(), body: html },
+          structureId || undefined,
+        ),
+      );
+      report.schoolbook = {
+        sent: result?.sent ?? 0,
+        withoutRelatives: (result?.withoutRelatives ?? []).map((s) => s.displayName),
+        failed: false,
+      };
+    } catch {
+      report.schoolbook = { sent: 0, withoutRelatives: [], failed: true };
+    }
+  }
+  return report;
+}
+
+const escapeText = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Le message affiché après la distribution, ou `null` si aucune case n'était cochée. */
+function reportMessage(
+  report: NoticeReport,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string | null {
+  const parts: string[] = [];
+  if (report.diary) {
+    parts.push(
+      report.diary.failed > 0
+        ? t('exercizer.notice.report.diary.failed', {
+            created: report.diary.created,
+            failed: report.diary.failed,
+          })
+        : t('exercizer.notice.report.diary', { count: report.diary.created }),
+    );
+  }
+  if (report.schoolbook) {
+    if (report.schoolbook.failed) parts.push(t('exercizer.notice.report.schoolbook.failed'));
+    else {
+      parts.push(t('exercizer.notice.report.schoolbook', { count: report.schoolbook.sent }));
+      if (report.schoolbook.withoutRelatives.length > 0) {
+        parts.push(
+          t('exercizer.notice.report.schoolbook.orphans', {
+            names: report.schoolbook.withoutRelatives.join(', '),
+          }),
+        );
+      }
+    }
+  }
+  return parts.length > 0 ? parts.join(' ') : null;
 }
 
 const STEP_LABELS: Record<Step, string> = {

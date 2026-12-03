@@ -92,6 +92,8 @@ export function scheduleBlocker(grains: Grain[]): ScheduleBlocker {
 export interface PickedGroup {
   _id: string;
   name: string;
+  /** Établissement du groupe : sert à proposer le bon cahier de textes (notices.ts). */
+  structureName?: string;
 }
 
 export interface PickedUser {

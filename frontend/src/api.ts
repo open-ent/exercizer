@@ -436,6 +436,75 @@ export const scheduleSubject = (subjectId: number, body: unknown) =>
 export const scheduleSimpleSubject = (subjectId: number, body: unknown) =>
   send<{ id: number }>('POST', `/exercizer/schedule-simple-subject/${subjectId}`, body);
 
+// ── Prévenir dans le cahier de textes et le carnet de liaison (notices.ts) ─────
+// Routes des AUTRES modules, sur le même domaine et avec la session de l'enseignant.
+
+/**
+ * Classes et groupes du cahier de textes, comme il les charge lui-même (`isEdt=true`, et
+ * `isTeacherEdt=true` pour un enseignant). Sans emploi du temps — fréquent au 1er degré — la
+ * liste « enseignant » est vide : on retombe alors sur toutes les classes de l'établissement.
+ */
+export const getDiaryClasses = async (structureId: string) => {
+  const load = (teacherOnly: boolean) =>
+    get<Array<{ id: string; name: string; type_groupe?: number }>>(
+      `/viescolaire/classes?idEtablissement=${encodeURIComponent(structureId)}&isEdt=true${
+        teacherOnly ? '&isTeacherEdt=true' : ''
+      }`,
+    ).then((list) => list ?? []);
+  const own = await load(true);
+  const list = own.length > 0 ? own : await load(false);
+  return list
+    .map((klass) => ({ id: klass.id, name: klass.name, type_groupe: klass.type_groupe }))
+    .sort(
+      (a, b) =>
+        (a.type_groupe ?? 0) - (b.type_groupe ?? 0) ||
+        a.name.localeCompare(b.name, 'fr', { numeric: true }),
+    );
+};
+
+/**
+ * Matières de l'établissement (annuaire), puis intitulés libres du cahier de textes — la liste que
+ * le cahier de textes propose lui-même. Pas de filtre `teacherId` : il ne renvoie pas les matières
+ * de l'enseignant de façon fiable (constaté en local, 03/12/2026 : une matière d'un autre).
+ */
+export const getDiarySubjects = async (structureId: string) => {
+  const raw = await get<Array<{ subjectId: string; subjectLabel: string }>>(
+    `/directory/timetable/subjects/${encodeURIComponent(structureId)}`,
+  ).catch(() => []);
+  const seen = new Set<string>();
+  const subjects: Array<{ id: string; name: string; exceptional?: boolean }> = [];
+  for (const s of raw ?? []) {
+    if (seen.has(s.subjectId)) continue;
+    seen.add(s.subjectId);
+    subjects.push({ id: s.subjectId, name: s.subjectLabel });
+  }
+  subjects.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const exceptional = await get<{ values?: string[] }>(
+    `/diary/subjects/exceptional/${encodeURIComponent(structureId)}`,
+  ).catch(() => ({ values: [] as string[] }));
+  for (const label of exceptional?.values ?? []) {
+    subjects.push({ id: `exceptional:${label}`, name: label, exceptional: true });
+  }
+  return subjects;
+};
+
+/** Types de devoir de l'établissement (« À faire à la maison », « Exercice »…), par rang. */
+export const getDiaryHomeworkTypes = (structureId: string) =>
+  get<Array<{ id: number; label: string; rank: number }>>(
+    `/diary/homework-types/${encodeURIComponent(structureId)}`,
+  ).then((types) => (types ?? []).slice().sort((a, b) => a.rank - b.rank));
+
+export const createDiaryHomework = (body: unknown) =>
+  send<{ id: number }>('POST', '/diary/homework', body);
+
+/** Un mot par élève, adressé à ses parents (route groupée du carnet de liaison). */
+export const sendSchoolbookGroupMessages = (body: unknown) =>
+  send<{ sent: number; messageIds: number[]; withoutRelatives: Array<{ id: string; displayName: string }> }>(
+    'POST',
+    '/schoolbook/api/messages/groupes',
+    body,
+  );
+
 /**
  * Les destinataires possibles d'un sujet : le partage entcore en donne la liste visible.
  * `search` restreint la recherche côté serveur — obligatoire pour un administrateur local, dont

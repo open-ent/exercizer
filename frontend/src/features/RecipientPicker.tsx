@@ -197,7 +197,7 @@ export function RecipientPicker({
                 className="w-100 text-start"
                 onClick={() =>
                   item.kind === 'group'
-                    ? addGroup({ _id: item._id, name: item.name })
+                    ? addGroup({ _id: item._id, name: item.name, structureName: item.detail })
                     : addUser({ _id: item._id, name: item.name, profile: item.detail })
                 }
               >
