@@ -1,5 +1,7 @@
 package fr.openent.exercizer.controllers;
 
+import fr.openent.exercizer.practice.Vignettes;
+
 import static org.entcore.common.http.response.DefaultResponseHandler.defaultResponseHandler;
 
 import fr.openent.exercizer.services.ICatalogService;
@@ -85,7 +87,13 @@ public class CatalogController extends ControllerHelper {
 			final Integer offset = intParam(request.params().get("offset"));
 			if (limit != null) criteria.put("limit", limit);
 			if (offset != null) criteria.put("offset", offset);
-			catalogService.list(criteria, defaultResponseHandler(request));
+			catalogService.list(criteria, event -> {
+				if (event.isRight()) {
+					event.right().getValue().getJsonArray("subjects", new JsonArray())
+							.forEach(row -> withCover((JsonObject) row));
+				}
+				defaultResponseHandler(request).handle(event);
+			});
 		});
 	}
 
@@ -158,7 +166,22 @@ public class CatalogController extends ControllerHelper {
 	public void get(final HttpServerRequest request) {
 		final Long id = idParam(request, "id");
 		if (id == null) return;
-		withAction(request, CREATE_ACTION, user -> catalogService.get(id, user.getStructures(), notFoundOr(request)));
+		withAction(request, CREATE_ACTION, user -> catalogService.get(id, user.getStructures(), event -> {
+			if (event.isRight() && event.right().getValue().getValue("subject") instanceof JsonObject) {
+				withCover(event.right().getValue().getJsonObject("subject"));
+			}
+			notFoundOr(request).handle(event);
+		}));
+	}
+
+	/**
+	 * La vignette du pack d'où vient un sujet ({@code cover}), celle des cartes du site public : rien si le
+	 * sujet ne vient pas d'un pack, ou si son pack n'a pas (encore) de vignette — jamais d'image cassée.
+	 */
+	static JsonObject withCover(final JsonObject subject) {
+		final String cover = Vignettes.url(Vignettes.pack(subject.getString("pack_global_id")));
+		if (!cover.isEmpty()) subject.put("cover", cover);
+		return subject;
 	}
 
 	@Post("/catalog/subject/:id/copy")

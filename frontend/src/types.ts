@@ -412,6 +412,8 @@ export interface CatalogSubject extends Classification {
   title: string;
   description?: string | null;
   picture?: string | null;
+  /** La vignette du pack d'où vient le sujet (celle du site public) ; absente hors pack. */
+  cover?: string;
   max_score?: number | null;
   type: 'interactive' | 'simple';
   /** L'auteur de la publication (ou l'usager technique des exercices fournis par Open ENT). */

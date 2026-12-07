@@ -986,7 +986,19 @@ function CatalogCard({
   return (
     // Sans `isSelectable={false}`, le socle pose un bouton « ⋯ » sans menu : les actions
     // (copier, retirer) sont dans l'aperçu qu'ouvre le clic sur la carte.
-    <Card isSelectable={false} isClickable onClick={onOpen} className="h-100">
+    <Card isSelectable={false} isClickable onClick={onOpen} className="h-100 overflow-hidden">
+      {subject.cover && (
+        // Illustration seule : le titre de la carte porte le sens.
+        <img
+          src={subject.cover}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="d-block w-100"
+          style={{ aspectRatio: '2 / 1', objectFit: 'cover' }}
+          data-testid="catalog-card-cover"
+        />
+      )}
       <Card.Body>
         <div className="d-flex flex-column gap-8 flex-fill">
           <Card.Title>{subject.title}</Card.Title>
@@ -1099,6 +1111,15 @@ function CatalogPreview({
             <LoadingScreen position={false} />
           ) : (
             <>
+              {subject.cover && (
+                <img
+                  src={subject.cover}
+                  alt=""
+                  className="d-block w-100 rounded mb-16"
+                  style={{ aspectRatio: '8 / 3', objectFit: 'cover' }} // la zone de sécurité de la charte des vignettes
+                  data-testid="catalog-preview-cover"
+                />
+              )}
               <ClassificationBadges subject={subject} referential={referential} />
               <p className="small text-muted mt-8">
                 {t('exercizer.catalog.by')} {subject.authors_contributors || subject.owner_username}
