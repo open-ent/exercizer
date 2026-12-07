@@ -140,6 +140,36 @@ public class PublicPracticeTest {
 		assertTrue(copy.getJsonObject("custom_copy_data").getBoolean("multipleAnswers"));
 	}
 
+	/**
+	 * Une mise en ordre rendue sans y toucher ne vaut rien : l'ordre de départ ne laisse aucune
+	 * proposition à son rang. Un mélange ordinaire en laissait une en moyenne, et la correction
+	 * les comptant, ne rien faire rapportait des points.
+	 */
+	@Test
+	public void orderCopyStartsWithNothingInPlace() {
+		final JsonArray expected = new JsonArray();
+		for (int rank = 1; rank <= 5; rank++) {
+			expected.add(new JsonObject().put("text", "n" + rank).put("order_by", rank));
+		}
+		final JsonObject data = new JsonObject().put("correct_answer_list", expected);
+		final JsonObject grain = new JsonObject().put("id", 3).put("grain_type_id", AutomaticCorrection.ORDER_BY)
+				.put("grain_data", new JsonObject().put("max_score", 2).put("custom_data", data).encode());
+		for (int seed = 1; seed <= 200; seed++) {
+			final JsonObject copy = PublicCopyData.grain(grain, new Random(seed))
+					.getJsonObject("grain_copy_data").getJsonObject("custom_copy_data");
+			final JsonArray given = copy.getJsonArray("filled_answer_list");
+			assertEquals(expected.size(), given.size());
+			for (int i = 0; i < given.size(); i++) {
+				// Le rang attendu de la proposition posée ici est celui qu'elle portait au départ.
+				final String text = given.getJsonObject(i).getString("text");
+				assertNotEquals("graine " + seed + " : " + text + " part déjà à sa place",
+						"n" + (i + 1), text);
+			}
+			assertEquals("graine " + seed, 0.0,
+					AutomaticCorrection.correct(AutomaticCorrection.ORDER_BY, 2.0, data, copy).score, 0.0001);
+		}
+	}
+
 	@Test
 	public void sanitizeScoreReadsLikeParseFloat() {
 		assertEquals(1.5, AutomaticCorrection.sanitizeScore("1,5"), 0);

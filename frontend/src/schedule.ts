@@ -203,6 +203,38 @@ export function shuffle<T>(items: T[], random: () => number = Math.random): T[] 
 }
 
 /**
+ * L'ordre de départ d'une mise en ordre : mélangé, et SANS aucune proposition déjà à son rang.
+ *
+ * Un mélange ordinaire laisse en moyenne UNE proposition à sa place (c'est le nombre moyen de
+ * points fixes d'une permutation, quelle que soit la longueur de la liste). Comme la correction
+ * compte les propositions bien placées, une copie jamais touchée rapportait des points : sur le
+ * site public, une mise en ordre sur 2 points soumise telle quelle rendait 0,5.
+ *
+ * On répare donc les points fixes après le mélange, en échangeant chacun avec une position où
+ * l'échange n'en crée pas d'autre. La comparaison se fait sur `order_by` et non sur la position
+ * d'origine dans la liste, parce que c'est par `order_by` que la correction reconnaît le bon rang.
+ */
+export function shuffleOutOfPlace<T>(
+  items: T[],
+  rankOf: (item: T) => number | undefined,
+  random: () => number = Math.random,
+): T[] {
+  const result = shuffle(items, random);
+  if (result.length < 2) return result;
+  for (let i = 0; i < result.length; i += 1) {
+    if (rankOf(result[i]) !== i + 1) continue;
+    const j = result.findIndex(
+      (other, k) => k !== i && rankOf(other) !== i + 1 && rankOf(result[i]) !== k + 1,
+    );
+    // Aucune place ne convient (deux propositions au même rang, par exemple) : on laisse, plutôt
+    // que de boucler. Le cas suppose des données déjà incohérentes.
+    if (j < 0) break;
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/**
  * Ce que l'élève trouvera dans sa copie pour une question donnée, avant d'y répondre.
  *
  * C'est le CLIENT qui le prépare — le serveur le range tel quel — et c'est là que se joue le
@@ -243,11 +275,14 @@ export function initialCopyData(grain: Grain, random: () => number = Math.random
 
     case GRAIN.ORDER_BY:
       return {
-        // L'ordre de départ est mélangé : le retrouver EST l'exercice.
-        filled_answer_list: shuffle(answers, random).map((answer, index) => ({
-          text: answer.text,
-          order_by: index + 1,
-        })),
+        // L'ordre de départ est mélangé : le retrouver EST l'exercice. Aucune proposition n'y
+        // part à sa place, sinon ne rien faire rapporterait des points.
+        filled_answer_list: shuffleOutOfPlace(answers, (answer) => answer.order_by, random).map(
+          (answer, index) => ({
+            text: answer.text,
+            order_by: index + 1,
+          }),
+        ),
         no_error_allowed: data.no_error_allowed === true,
       };
 

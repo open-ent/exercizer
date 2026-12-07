@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { automaticCorrection } from './correction';
 import { GRAIN } from './grains';
 import {
   areDatesValid,
@@ -12,6 +13,7 @@ import {
   normaliseTime,
   scheduleBlocker,
   shuffle,
+  shuffleOutOfPlace,
   toScheduleDate,
 } from './schedule';
 import { Grain, Subject } from './types';
@@ -449,5 +451,56 @@ describe('shuffle', () => {
     const items = [1, 2, 3];
     shuffle(items, noShuffle);
     expect(items).toEqual([1, 2, 3]);
+  });
+});
+
+describe('shuffleOutOfPlace', () => {
+  /** Un tirage reproductible : les mêmes cas sont rejoués à chaque exécution. */
+  const seeded = (seed: number) => {
+    let state = seed;
+    return () => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+  };
+
+  const ranked = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ text: `n${index + 1}`, order_by: index + 1 }));
+
+  it('ne laisse aucune proposition à son rang, quel que soit le tirage', () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      for (const count of [2, 3, 4, 5, 8]) {
+        const items = ranked(count);
+        const mixed = shuffleOutOfPlace(items, (item) => item.order_by, seeded(seed));
+        expect(mixed.map((item) => item.text).sort()).toEqual(items.map((item) => item.text).sort());
+        mixed.forEach((item, index) => {
+          expect(item.order_by).not.toBe(index + 1);
+        });
+      }
+    }
+  });
+
+  it('laisse tranquille une liste d’un seul élément', () => {
+    expect(shuffleOutOfPlace([{ order_by: 1 }], (item) => item.order_by, noShuffle)).toEqual([
+      { order_by: 1 },
+    ]);
+  });
+
+  it('ne tourne pas en rond quand deux propositions portent le même rang', () => {
+    const items = [{ order_by: 1 }, { order_by: 1 }];
+    expect(shuffleOutOfPlace(items, (item) => item.order_by, noShuffle)).toHaveLength(2);
+  });
+
+  // La raison d'être de tout ceci : une mise en ordre rendue sans y toucher valait des points,
+  // le mélange laissant en moyenne une proposition à sa place.
+  it('ne rapporte rien sur une mise en ordre jamais touchée', () => {
+    const custom_data = { correct_answer_list: ranked(4) };
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const copy = initialCopyData(
+        grain({ id: 1, grain_type_id: GRAIN.ORDER_BY, grain_data: { custom_data } }),
+        seeded(seed),
+      );
+      expect(automaticCorrection(GRAIN.ORDER_BY, 2, custom_data, copy).calculated_score).toBe(0);
+    }
   });
 });

@@ -123,7 +123,8 @@ public final class PublicCopyData {
 				return association(answers, data.getValue("show_left_column") != Boolean.FALSE, random);
 
 			case ORDER_BY: {
-				final List<JsonObject> shuffled = shuffle(answers, random);
+				// Aucune proposition ne part à sa place : sinon, ne rien faire rapporterait des points.
+				final List<JsonObject> shuffled = shuffleOutOfPlace(answers, random);
 				final JsonArray items = new JsonArray();
 				for (int i = 0; i < shuffled.size(); i++) {
 					items.add(new JsonObject().put("text", string(shuffled.get(i), "text")).put("order_by", i + 1));
@@ -284,6 +285,41 @@ public final class PublicCopyData {
 			Collections.swap(result, i, random.nextInt(i + 1));
 		}
 		return result;
+	}
+
+	/**
+	 * L'ordre de départ d'une mise en ordre, comme {@code shuffleOutOfPlace} de schedule.ts :
+	 * mélangé, puis débarrassé des propositions restées à leur rang.
+	 *
+	 * Un mélange ordinaire en laisse UNE à sa place en moyenne, et la correction compte les
+	 * propositions bien placées : une copie jamais touchée rapportait des points (0,5 sur 2,
+	 * constaté sur le site public).
+	 */
+	static List<JsonObject> shuffleOutOfPlace(final List<JsonObject> items, final Random random) {
+		final List<JsonObject> result = shuffle(items, random);
+		if (result.size() < 2) return result;
+		for (int i = 0; i < result.size(); i++) {
+			if (rank(result.get(i)) != i + 1) continue;
+			int target = -1;
+			for (int k = 0; k < result.size(); k++) {
+				if (k == i) continue;
+				// La place visée doit convenir aux DEUX propositions échangées.
+				if (rank(result.get(k)) != i + 1 && rank(result.get(i)) != k + 1) {
+					target = k;
+					break;
+				}
+			}
+			// Aucune place ne convient (deux propositions au même rang) : on laisse plutôt que boucler.
+			if (target < 0) break;
+			Collections.swap(result, i, target);
+		}
+		return result;
+	}
+
+	/** Le rang attendu d'une proposition ; 0 si elle n'en porte pas, ce qui ne vaut aucune place. */
+	private static int rank(final JsonObject answer) {
+		final Object value = answer == null ? null : answer.getValue("order_by");
+		return value instanceof Number ? ((Number) value).intValue() : 0;
 	}
 
 	private static List<String> strings(final JsonArray array) {
