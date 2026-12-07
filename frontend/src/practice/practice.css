@@ -1271,6 +1271,105 @@
   color: var(--ps-muted);
 }
 
+.ps-site .ps-mine__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.ps-site .ps-mine__head a {
+  font-weight: 600;
+}
+
+/* Mes résultats */
+.ps-site .ps-results__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.ps-site .ps-results__totals li {
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--ps-line);
+  color: var(--ps-muted);
+}
+.ps-site .ps-results__totals strong {
+  font-size: 22px;
+  color: var(--ps-ink);
+}
+.ps-site .ps-results__note {
+  margin: 12px 0 18px;
+  color: var(--ps-muted);
+  font-size: 15px;
+}
+.ps-site .ps-results__list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.ps-site .ps-results__item {
+  padding: 14px 18px;
+  border-radius: var(--ps-radius);
+  background: #fff;
+  border: 1px solid var(--ps-line);
+  box-shadow: var(--ps-shadow);
+}
+.ps-site .ps-results__line {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 8px 20px;
+}
+.ps-site .ps-results__title {
+  font-weight: 600;
+  color: var(--ps-ink);
+}
+.ps-site .ps-results__score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ps-site .ps-results__score.is-perfect {
+  color: #1d7a46;
+}
+.ps-site .ps-results__time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-site .ps-results__time small,
+.ps-site .ps-results__empty {
+  color: var(--ps-muted);
+}
+.ps-site .ps-results__tries {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ps-site .ps-results__tries th,
+.ps-site .ps-results__tries td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--ps-line);
+  text-align: left;
+}
+.ps-site .ps-results__tries tr.is-best td {
+  font-weight: 700;
+}
+.ps-site .ps-results__empty {
+  padding: 24px;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .ps-site .ps-results__line {
+    grid-template-columns: 1fr auto;
+  }
+}
+
 /* Pied de page */
 .ps-site .ps-footer {
   padding: 48px 0 24px;

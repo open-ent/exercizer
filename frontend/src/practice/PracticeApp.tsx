@@ -23,7 +23,7 @@ import {
   savePending,
   takePending,
 } from './api';
-import { bestBySubject } from './results';
+import { ExerciseResults, resultsTotals, summarizeAttempts } from './results';
 
 /**
  * Îlots React du site public d'entraînement : les pages elles-mêmes sont rendues par le serveur
@@ -34,6 +34,7 @@ import { bestBySubject } from './results';
  * seulement reconnu (pour lui dire que son résultat est enregistré).
  */
 const PAGE = '/exercizer/practice';
+const RESULTS = `${PAGE}/mes-resultats`;
 
 const useConnectedUser = () =>
   useQuery({ queryKey: ['practice', 'me'], queryFn: getConnectedUser, staleTime: Infinity });
@@ -79,11 +80,16 @@ export function MyResults() {
     retry: false,
     enabled: !!user.data,
   });
-  const rows = useMemo(() => bestBySubject(attempts.data ?? []).slice(0, 6), [attempts.data]);
+  const rows = useMemo(() => summarizeAttempts(attempts.data ?? []).slice(0, 6), [attempts.data]);
   if (!rows.length) return null;
   return (
     <section className="ps-mine" data-testid="practice-my-results">
-      <h2>{t('exercizer.practice.my.results')}</h2>
+      <div className="ps-mine__head">
+        <h2>{t('exercizer.practice.my.results')}</h2>
+        <a href={RESULTS} data-testid="practice-all-results">
+          {t('exercizer.practice.results.all', { defaultValue: 'Voir tous mes résultats →' })}
+        </a>
+      </div>
       <ul>
         {rows.map((row) => (
           <li key={row.subject_id}>
@@ -91,16 +97,153 @@ export function MyResults() {
               <span>{row.title}</span>
               <small>
                 {t('exercizer.practice.my.best', {
-                  score: formatScore(row.score),
-                  max: formatScore(row.max_score),
+                  score: formatScore(row.best.score),
+                  max: formatScore(row.best.max_score),
                   tries: row.tries,
                 })}
+                {row.bestTime !== null &&
+                  ` · ${t('exercizer.practice.results.record', { defaultValue: 'record [[time]]', time: formatClock(row.bestTime) })}`}
               </small>
             </a>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+// ── Mes résultats ───────────────────────────────────────────────────────────
+
+const dateTime = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+function ExerciseRow({ row }: { row: ExerciseResults }) {
+  const { t } = useTranslation(['exercizer', 'common']);
+  const [open, setOpen] = useState(false);
+  const ratio = row.best.max_score > 0 ? row.best.score / row.best.max_score : 0;
+  return (
+    <li className="ps-results__item" data-testid="practice-results-row">
+      <div className="ps-results__line">
+        <a className="ps-results__title" href={`${PAGE}/exercice/${row.subject_id}`}>
+          {row.title}
+        </a>
+        <span className={`ps-results__score${ratio === 1 ? ' is-perfect' : ''}`} data-testid="practice-results-best">
+          {formatScore(row.best.score)} / {formatScore(row.best.max_score)}
+        </span>
+        <span className="ps-results__time" data-testid="practice-results-record">
+          {row.bestTime !== null ? (
+            <>
+              <span aria-hidden="true">⏱ </span>
+              {formatClock(row.bestTime)}
+              {row.timeLimit !== null && <small> / {formatClock(row.timeLimit)}</small>}
+            </>
+          ) : (
+            <small>{t('exercizer.practice.results.no.time', { defaultValue: 'temps non mesuré' })}</small>
+          )}
+        </span>
+        <button
+          type="button"
+          className="ps-btn ps-btn--soft ps-results__toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t('exercizer.practice.results.tries', { defaultValue: '[[count]] essai(s)', count: row.tries })}
+        </button>
+      </div>
+      {open && (
+        <table className="ps-results__tries">
+          <caption className="ps-visually-hidden">{row.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('exercizer.practice.results.date', { defaultValue: 'Date' })}</th>
+              <th scope="col">{t('exercizer.practice.results.score', { defaultValue: 'Score' })}</th>
+              <th scope="col">{t('exercizer.practice.results.time', { defaultValue: 'Temps' })}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row.attempts.map((attempt) => (
+              <tr key={attempt.id} className={attempt.id === row.best.id ? 'is-best' : undefined}>
+                <td>{dateTime(attempt.created)}</td>
+                <td>
+                  {formatScore(attempt.score)} / {formatScore(attempt.max_score)}
+                </td>
+                <td>{typeof attempt.duration_seconds === 'number' ? formatClock(attempt.duration_seconds) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </li>
+  );
+}
+
+/** La page « Mes résultats » : tous les exercices faits, meilleur score, record de temps, chaque essai. */
+export function Results() {
+  const { t } = useTranslation(['exercizer', 'common']);
+  const user = useConnectedUser();
+  const attempts = useQuery({
+    queryKey: ['practice', 'attempts'],
+    queryFn: getAttempts,
+    retry: false,
+    enabled: !!user.data,
+  });
+  const rows = useMemo(() => summarizeAttempts(attempts.data ?? []), [attempts.data]);
+  if (user.isLoading || (user.data && attempts.isLoading)) return <LoadingScreen position={false} />;
+  if (!user.data) {
+    return (
+      <div className="ps-results__empty" data-testid="practice-results-login">
+        <p>
+          {t('exercizer.practice.results.login', {
+            defaultValue: 'Connectez-vous pour retrouver vos résultats : chaque exercice fait en étant connecté est enregistré.',
+          })}
+        </p>
+        <a className="ps-btn ps-btn--primary" href={loginUrl()}>
+          Se connecter
+        </a>
+      </div>
+    );
+  }
+  if (attempts.isError) return <Alert type="danger">{t('exercizer.practice.check.error')}</Alert>;
+  if (!rows.length) {
+    return (
+      <div className="ps-results__empty" data-testid="practice-results-empty">
+        <p>
+          {t('exercizer.practice.results.none', {
+            defaultValue: "Vous n'avez encore fait aucun exercice en étant connecté. Choisissez un niveau pour commencer.",
+          })}
+        </p>
+      </div>
+    );
+  }
+  const totals = resultsTotals(rows);
+  return (
+    <div className="ps-results" data-testid="practice-results">
+      <ul className="ps-results__totals">
+        <li>
+          <strong>{totals.exercises}</strong> {t('exercizer.practice.results.exercises', { defaultValue: 'exercice(s)' })}
+        </li>
+        <li>
+          <strong>{totals.attempts}</strong> {t('exercizer.practice.results.attempts', { defaultValue: 'essai(s)' })}
+        </li>
+        <li>
+          <strong>{totals.perfect}</strong> {t('exercizer.practice.results.perfect', { defaultValue: 'réussi(s) sans faute' })}
+        </li>
+      </ul>
+      <p className="ps-results__note">
+        {t('exercizer.practice.results.note', {
+          defaultValue: 'Le record de temps est le plus court parmi vos essais au meilleur score.',
+        })}
+      </p>
+      <ul className="ps-results__list">
+        {rows.map((row) => (
+          <ExerciseRow key={row.subject_id} row={row} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -135,6 +278,8 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const [deadline, setDeadline] = useState<number | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [usedSeconds, setUsedSeconds] = useState<number | null>(null);
+  // Sans chrono, le temps se compte depuis l'ouverture de la page : c'est lui que garde « Mes résultats ».
+  const openedAt = useRef(Date.now());
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
@@ -144,18 +289,20 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   );
   const grainCopies = useMemo(() => grains.map((grain) => asGrainCopy(grain, answers[grain.id])), [grains, answers]);
 
-  const submit = async (given: Record<number, GrainCustomCopyData>) => {
+  /** `measured` : faux pour des réponses rejouées après une connexion, dont le temps est perdu. */
+  const submit = async (given: Record<number, GrainCustomCopyData>, measured = true) => {
     setChecking(true);
     setError(false);
-    if (startedAt !== null) {
-      setUsedSeconds(Math.min(limit ?? Infinity, Math.round((Date.now() - startedAt) / 1000)));
-      setDeadline(null);
-    }
+    const used = measured
+      ? Math.min(limit ?? Infinity, Math.round((Date.now() - (startedAt ?? openedAt.current)) / 1000))
+      : null;
+    setUsedSeconds(used);
+    if (startedAt !== null) setDeadline(null);
     try {
       const body = grains
         .filter((grain) => isQuestion(grain.grain_type_id))
         .map((grain) => ({ grain_id: grain.id, custom_copy_data: given[grain.id] ?? grain.grain_copy_data.custom_copy_data ?? {} }));
-      setResult(await checkAnswers(subjectId, body));
+      setResult(await checkAnswers(subjectId, body, used ?? undefined));
       document.getElementById('ps-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {
       setError(true);
@@ -172,7 +319,7 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
     const pending = takePending(subjectId);
     if (pending) {
       setAnswers(pending);
-      if (connected) void submit(pending);
+      if (connected) void submit(pending, false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail.data, user.isLoading, connected]);
@@ -228,6 +375,11 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
         <section className="ps-result" aria-live="polite" data-testid="practice-result">
           <p className="ps-result__score">
             {formatScore(result.score)} / {formatScore(result.max_score)}
+            {usedSeconds !== null && limit === null && (
+              <small data-testid="practice-used-time">
+                {t('exercizer.practice.time.untimed', { defaultValue: 'En [[time]]', time: formatClock(usedSeconds) })}
+              </small>
+            )}
             {usedSeconds !== null && limit !== null && (
               <small data-testid="practice-used-time">
                 {usedSeconds >= limit

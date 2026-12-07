@@ -1233,5 +1233,19 @@
   "exercizer.check.time.limit": "The time limit must be between 1 second and 3 hours.",
   "exercizer.practice.time.limit.intro": "Timed exercise: you have [[time]]. When time is up, your answers are marked as they are.",
   "exercizer.practice.time.over": "Time is up ([[time]])",
-  "exercizer.practice.time.used": "In [[time]] out of [[limit]]"
+  "exercizer.practice.time.used": "In [[time]] out of [[limit]]",
+  "exercizer.practice.results.all": "See all my results →",
+  "exercizer.practice.results.record": "best time [[time]]",
+  "exercizer.practice.results.no.time": "time not measured",
+  "exercizer.practice.results.tries": "[[count]] attempt(s)",
+  "exercizer.practice.results.date": "Date",
+  "exercizer.practice.results.score": "Score",
+  "exercizer.practice.results.time": "Time",
+  "exercizer.practice.results.login": "Sign in to see your results: every exercise done while signed in is recorded.",
+  "exercizer.practice.results.none": "You have not done any exercise while signed in yet. Pick a level to get started.",
+  "exercizer.practice.results.exercises": "exercise(s)",
+  "exercizer.practice.results.attempts": "attempt(s)",
+  "exercizer.practice.results.perfect": "with no mistakes",
+  "exercizer.practice.results.note": "The best time is the shortest among your attempts with the best score.",
+  "exercizer.practice.time.untimed": "In [[time]]"
 }

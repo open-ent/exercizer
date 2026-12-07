@@ -447,6 +447,17 @@ public class PublicCatalogController extends ControllerHelper {
 		exercisePage(request);
 	}
 
+	@Get("/practice/mes-resultats")
+	@ApiDoc("Public practice page « Mes résultats »: every attempt of the signed-in user, with its score and time "
+			+ "(server-rendered shell, filled by React from /practice/attempts; not indexed).")
+	public void resultsPage(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		withIndex(request, index -> page(request, PracticePages.results(publicConfig(), origin(request), index)));
+	}
+
 	@Get("/practice/sitemap.xml")
 	@ApiDoc("Sitemap of the public practice site.")
 	public void sitemap(final HttpServerRequest request) {
@@ -562,7 +573,8 @@ public class PublicCatalogController extends ControllerHelper {
 					return;
 				}
 				final JsonObject result = correct(grains, given);
-				UserUtils.getUserInfos(eb, request, user -> record(request, user, id, result, given));
+				final Integer duration = durationOf(body.getValue("duration_seconds"));
+				UserUtils.getUserInfos(eb, request, user -> record(request, user, id, result, given, duration));
 			});
 		});
 	}
@@ -618,15 +630,26 @@ public class PublicCatalogController extends ControllerHelper {
 				.put("grains", results);
 	}
 
+	/** Plafond du temps d'un essai (6 h) : au-delà, la page est restée ouverte, ce n'est pas un temps. */
+	static final int MAX_DURATION_SECONDS = 6 * 3600;
+
+	/** Le temps mis, transmis par le navigateur : un entier de 0 à 6 h, sinon rien. */
+	static Integer durationOf(final Object value) {
+		if (!(value instanceof Number)) return null;
+		final double seconds = ((Number) value).doubleValue();
+		if (Double.isNaN(seconds) || seconds < 0 || seconds > MAX_DURATION_SECONDS) return null;
+		return (int) Math.round(seconds);
+	}
+
 	private void record(final HttpServerRequest request, final UserInfos user, final Long subjectId,
-						final JsonObject result, final JsonArray given) {
+						final JsonObject result, final JsonArray given, final Integer duration) {
 		if (user == null) {
 			renderJson(request, result.put("recorded", false));
 			return;
 		}
 		final double score = result.getDouble("score");
 		final double maxScore = result.getDouble("max_score");
-		practiceService.recordAttempt(user.getUserId(), subjectId, score, maxScore, given, saved -> {
+		practiceService.recordAttempt(user.getUserId(), subjectId, score, maxScore, given, duration, saved -> {
 			if (saved.isLeft()) {
 				log.error("[Exercizer] practice attempt not recorded: " + saved.left().getValue());
 				renderJson(request, result.put("recorded", false));

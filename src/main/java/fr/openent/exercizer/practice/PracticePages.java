@@ -280,6 +280,26 @@ public final class PracticePages {
 				.put("browse", browseLinks(index));
 	}
 
+	// ── Mes résultats ───────────────────────────────────────────────────────────
+
+	public static final String RESULTS_PATH = PATH + "/mes-resultats";
+
+	/** La page « Mes résultats » : une coquille, remplie par React avec les essais de l'usager connecté. */
+	public static JsonObject results(final JsonObject config, final String origin, final SiteIndex index) {
+		return base(config, origin, index, "Mes résultats — " + siteTitle(config),
+				"Vos exercices, vos scores et vos temps sur " + siteTitle(config) + ".",
+				origin + RESULTS_PATH, null, "results", null)
+				// Une page propre à chacun : ni indexée, ni suivie.
+				.put("robots", "noindex, nofollow")
+				.put("isResults", true)
+				.put("breadcrumb", crumbs(origin, new String[][]{{"Mes résultats", RESULTS_PATH}}))
+				.put("hasBreadcrumb", true)
+				.put("heading", "Mes résultats")
+				.put("lead", "Tous les exercices que vous avez faits, votre meilleur score, votre meilleur temps "
+						+ "et le détail de chaque essai.")
+				.put("browse", browseLinks(index));
+	}
+
 	public static String searchUrl(final String q, final Level level, final Discipline discipline, final int page) {
 		final List<String> params = new ArrayList<>();
 		if (q != null && !q.isEmpty()) params.add("q=" + urlEncode(q));
@@ -483,11 +503,13 @@ public final class PracticePages {
 						.put("entUrl", entUrl)
 						.put("signupUrl", config.getString("signup-url", "/auth/login"))
 						.put("home", PATH)
-						.put("searchUrl", PATH + "/recherche"))
+						.put("searchUrl", PATH + "/recherche")
+						.put("resultsUrl", RESULTS_PATH))
 				.put("footerLevels", footerLevels)
 				// Les sections du gabarit ne se fient qu'à des booléens et des listes : une clé absente ou une
 				// chaîne vide y serait VRAIE (jmustache).
 				.put("isHome", false).put("isLevel", false).put("isDiscipline", false).put("isSearch", false)
+				.put("isResults", false)
 				.put("isExercise", false).put("hasBreadcrumb", false).put("breadcrumb", new JsonArray())
 				.put("hasSearch", false).put("hasSiblings", false).put("siblings", new JsonArray())
 				.put("hasNotion", false).put("hasDomain", false).put("hasSummary", false).put("hasRelated", false)

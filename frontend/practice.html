@@ -39,6 +39,7 @@
           <a href="{{site.home}}#niveaux">Niveaux</a>
           <a href="{{site.home}}#matieres">Matières</a>
           <a href="{{site.searchUrl}}">Recherche</a>
+          <a href="{{site.resultsUrl}}">Mes résultats</a>
           {{#site.hasEnt}}<a class="ps-nav__ent" href="{{site.entUrl}}">Découvrir {{site.ent}}</a>{{/site.hasEnt}}
         </nav>
         <div id="ps-account" class="ps-account">
@@ -83,6 +84,11 @@
             <h1 class="ps-title">{{heading}}</h1>
             <p class="ps-lead">{{lead}}</p>
             {{/isSearch}}
+
+            {{#isResults}}
+            <h1 class="ps-title">{{heading}}</h1>
+            <p class="ps-lead">{{lead}}</p>
+            {{/isResults}}
 
             {{#isExercise}}
             <ul class="ps-chips">{{#chips}}<li class="ps-chip">{{.}}</li>{{/chips}}</ul>
@@ -300,6 +306,17 @@
         </div>
       </section>
       {{/isDiscipline}}
+
+      {{#isResults}}
+      <section class="ps-section">
+        <div class="ps-wrap">
+          <div id="ps-results" data-testid="practice-results-page">
+            <noscript><p>Cette page a besoin de JavaScript pour afficher vos résultats.</p></noscript>
+          </div>
+          <div class="ps-pills ps-pills--center">{{#browse}}<a class="ps-pill" href="{{url}}">{{label}}</a>{{/browse}}</div>
+        </div>
+      </section>
+      {{/isResults}}
 
       {{#isSearch}}
       <section class="ps-section">

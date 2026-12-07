@@ -1233,5 +1233,19 @@
   "exercizer.check.time.limit": "Le temps limité doit être compris entre 1 seconde et 3 heures.",
   "exercizer.practice.time.limit.intro": "Exercice chronométré : vous avez [[time]]. À la fin du temps, vos réponses sont corrigées telles quelles.",
   "exercizer.practice.time.over": "Temps écoulé ([[time]])",
-  "exercizer.practice.time.used": "En [[time]] sur [[limit]]"
+  "exercizer.practice.time.used": "En [[time]] sur [[limit]]",
+  "exercizer.practice.results.all": "Voir tous mes résultats →",
+  "exercizer.practice.results.record": "record [[time]]",
+  "exercizer.practice.results.no.time": "temps non mesuré",
+  "exercizer.practice.results.tries": "[[count]] essai(s)",
+  "exercizer.practice.results.date": "Date",
+  "exercizer.practice.results.score": "Score",
+  "exercizer.practice.results.time": "Temps",
+  "exercizer.practice.results.login": "Connectez-vous pour retrouver vos résultats : chaque exercice fait en étant connecté est enregistré.",
+  "exercizer.practice.results.none": "Vous n'avez encore fait aucun exercice en étant connecté. Choisissez un niveau pour commencer.",
+  "exercizer.practice.results.exercises": "exercice(s)",
+  "exercizer.practice.results.attempts": "essai(s)",
+  "exercizer.practice.results.perfect": "réussi(s) sans faute",
+  "exercizer.practice.results.note": "Le record de temps est le plus court parmi vos essais au meilleur score.",
+  "exercizer.practice.time.untimed": "En [[time]]"
 }

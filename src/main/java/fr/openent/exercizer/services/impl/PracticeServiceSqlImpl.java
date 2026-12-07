@@ -22,7 +22,8 @@ public class PracticeServiceSqlImpl {
 
 	private static final String S = "exercizer.";
 	/** Nombre de tentatives renvoyées à l'usager. */
-	private static final int ATTEMPTS_LIMIT = 200;
+	/** La page « Mes résultats » montre tout l'historique : un plafond large, contre un compte abusif. */
+	private static final int ATTEMPTS_LIMIT = 1000;
 
 	private final Sql sql = Sql.getInstance();
 	private final CatalogServiceSqlImpl catalog = new CatalogServiceSqlImpl();
@@ -102,16 +103,18 @@ public class PracticeServiceSqlImpl {
 	}
 
 	public void recordAttempt(final String userId, final Long subjectId, final double score, final double maxScore,
-							  final JsonArray answers, final Handler<Either<String, JsonObject>> handler) {
-		sql.prepared("INSERT INTO " + S + "practice_attempt (user_id, subject_id, score, max_score, answers) " +
-						"VALUES (?, ?, ?, ?, ?::jsonb) RETURNING id, created",
-				new JsonArray().add(userId).add(subjectId).add(score).add(maxScore).add(answers.encode()),
+							  final JsonArray answers, final Integer durationSeconds,
+							  final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("INSERT INTO " + S + "practice_attempt (user_id, subject_id, score, max_score, answers, duration_seconds) " +
+						"VALUES (?, ?, ?, ?, ?::jsonb, ?) RETURNING id, created",
+				new JsonArray().add(userId).add(subjectId).add(score).add(maxScore).add(answers.encode()).add(durationSeconds),
 				SqlResult.validUniqueResultHandler(handler));
 	}
 
 	/** Les tentatives de l'usager, les plus récentes d'abord, avec le titre et les rattachements du sujet. */
 	public void attempts(final String userId, final Handler<Either<String, JsonArray>> handler) {
-		sql.prepared("SELECT a.id, a.subject_id, s.title, a.score, a.max_score, a.created, " +
+		sql.prepared("SELECT a.id, a.subject_id, s.title, a.score, a.max_score, a.created, a.duration_seconds, " +
+						"s.time_limit_seconds, " +
 						"COALESCE((SELECT json_agg(al.cfitem_id) FROM " + S + "subject_alignment AS al " +
 						"WHERE al.subject_id = a.subject_id), '[]'::json) AS cfitem_ids " +
 						"FROM " + S + "practice_attempt AS a JOIN " + S + "subject AS s ON s.id = a.subject_id " +

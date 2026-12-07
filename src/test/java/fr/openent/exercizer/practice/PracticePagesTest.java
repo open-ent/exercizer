@@ -173,6 +173,14 @@ public class PracticePagesTest {
 		assertFalse(search, search.contains("<script>\""));
 		assertTrue(search, search.contains("noindex"));
 
+		// « Mes résultats » : une coquille propre à chacun, que React remplit ; jamais indexée.
+		final String results = render(PracticePages.results(CONFIG, "https://e", index));
+		assertTrue(results, results.contains("<h1 class=\"ps-title\">Mes résultats</h1>"));
+		assertTrue(results, results.contains("id=\"ps-results\""));
+		assertTrue(results, results.contains("noindex, nofollow"));
+		assertTrue(home, home.contains("href=\"/exercizer/practice/mes-resultats\""));
+		assertFalse(home, home.contains("id=\"ps-results\""));
+
 		final JsonObject subject = subject(4, "Ajouter des fractions", 2, 11, "o1");
 		final String exercise = render(PracticePages.exercise(CONFIG, "https://e", index, subject, new JsonArray()));
 		assertTrue(exercise, exercise.contains("id=\"ps-player\""));

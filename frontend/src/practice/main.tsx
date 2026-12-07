@@ -6,7 +6,7 @@ import './i18n';
 import '../index.css';
 import './practice.css';
 import { readBoot } from './api';
-import { Account, MyResults, Player } from './PracticeApp';
+import { Account, MyResults, Player, Results } from './PracticeApp';
 
 /**
  * Entrée du site public d'entraînement (vue exercizer-practice.html).
@@ -33,4 +33,5 @@ function mount(id: string, node: ReactNode) {
 
 mount('ps-account', <Account boot={boot} />);
 mount('ps-my-results', <MyResults />);
+if (boot.page === 'results') mount('ps-results', <Results />);
 if (boot.page === 'exercise' && boot.subjectId) mount('ps-player', <Player subjectId={boot.subjectId} boot={boot} />);

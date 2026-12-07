@@ -12,7 +12,7 @@ export interface PracticeConfig {
 }
 
 export interface PracticeBoot {
-  page: 'home' | 'level' | 'discipline' | 'search' | 'exercise';
+  page: 'home' | 'level' | 'discipline' | 'search' | 'exercise' | 'results';
   subjectId?: number;
   config: PracticeConfig;
 }
@@ -76,12 +76,20 @@ export const readBoot = (): PracticeBoot => {
 
 export const getPublicSubject = (id: number) => fetch(`${BASE}/subject/${id}`).then((r) => json<PracticeDetail>(r));
 
-export const checkAnswers = (id: number, answers: Array<{ grain_id: number; custom_copy_data: GrainCustomCopyData }>) =>
+/**
+ * Corrige les réponses. `durationSeconds` : le temps mis, gardé avec l'essai d'un usager connecté
+ * (« Mes résultats ») ; le serveur ignore une valeur hors de 0 à 6 h.
+ */
+export const checkAnswers = (
+  id: number,
+  answers: Array<{ grain_id: number; custom_copy_data: GrainCustomCopyData }>,
+  durationSeconds?: number,
+) =>
   fetch(`${BASE}/subject/${id}/check`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...xsrf() },
-    body: JSON.stringify({ answers }),
+    body: JSON.stringify(durationSeconds === undefined ? { answers } : { answers, duration_seconds: durationSeconds }),
   }).then((r) => json<CheckResult>(r));
 
 export type PracticeAttempt = {
@@ -91,6 +99,10 @@ export type PracticeAttempt = {
   score: number;
   max_score: number;
   created: string;
+  /** Temps mis, en secondes (sql/053) ; `null` pour un essai antérieur à la mesure. */
+  duration_seconds?: number | null;
+  /** Temps limité du sujet (sql/052), s'il est chronométré. */
+  time_limit_seconds?: number | null;
 };
 
 /** Les tentatives de l'usager connecté, les plus récentes d'abord. */
