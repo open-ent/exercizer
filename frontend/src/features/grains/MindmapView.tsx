@@ -47,7 +47,9 @@ export function MindmapView({
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         width="100%"
         style={{ maxWidth: layout.width, height: 'auto' }}
-        role="img"
+        // En édition la carte CONTIENT des boutons : role="img" en ferait une feuille de
+        // l'arbre d'accessibilité et les étiquettes n'y seraient plus atteignables.
+        role={onToggle ? 'group' : 'img'}
         aria-label={title}
       >
         {title ? <title>{title}</title> : null}

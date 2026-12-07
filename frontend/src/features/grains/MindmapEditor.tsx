@@ -127,7 +127,8 @@ export function MindmapEditor({
 
       {root ? (
         <section>
-          <Label>{t('exercizer.grain.mindmap.blanks')}</Label>
+          {/* Pas un <Label> : il n'étiquette aucun champ, et hors FormControl le socle lève. */}
+          <p className="form-label mb-0">{t('exercizer.grain.mindmap.blanks')}</p>
           <p className="small text-muted mb-8">{t('exercizer.grain.mindmap.blanks.help')}</p>
           <MindmapView
             root={root}
