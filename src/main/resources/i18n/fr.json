@@ -1221,5 +1221,17 @@
   "exercizer.grain.mindmap.preview": "Aperçu de la carte",
   "exercizer.grain.mindmap.view": "Carte mentale",
   "exercizer.grain.mindmap.answer": "Case [[rank]]",
-  "exercizer.grain.mindmap.missing": "La carte de cette question est introuvable."
+  "exercizer.grain.mindmap.missing": "La carte de cette question est introuvable.",
+  "exercizer.minute.short": "min",
+  "exercizer.second.short": "s",
+  "exercizer.time.limit": "Temps limité",
+  "exercizer.time.limit.remaining": "Il reste [[time]]",
+  "exercizer.time.limit.over": "Temps écoulé : votre copie est rendue telle quelle.",
+  "exercizer.summary.time.limit": "Temps limité : [[time]]. Le chrono part quand vous commencez ; à la fin du temps, votre copie est rendue telle quelle.",
+  "exercizer.subject.time.limit": "Temps limité (facultatif)",
+  "exercizer.subject.time.limit.help": "Le chrono part quand l'élève ouvre sa copie ; à zéro, elle est rendue telle quelle. Une prolongation accordée en pilotage s'y ajoute. Laisser vide : pas de limite.",
+  "exercizer.check.time.limit": "Le temps limité doit être compris entre 1 seconde et 3 heures.",
+  "exercizer.practice.time.limit.intro": "Exercice chronométré : vous avez [[time]]. À la fin du temps, vos réponses sont corrigées telles quelles.",
+  "exercizer.practice.time.over": "Temps écoulé ([[time]])",
+  "exercizer.practice.time.used": "En [[time]] sur [[limit]]"
 }

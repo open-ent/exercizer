@@ -272,6 +272,11 @@ public class SubjectCopyController extends ControllerHelper {
 	 * par l'enseignant). Ce contrôle est fait ici, au niveau des routes d'écriture existantes de la
 	 * copie (pas seulement dans les nouvelles routes de pilotage), cf. spec D3.
 	 */
+	/** Temps limité écoulé (sql/052) : la copie peut encore être rendue, plus modifiée. */
+	private boolean isTimeUp(final JsonObject writableState) {
+		return writableState.getBoolean("isTimeUp", false);
+	}
+
 	private boolean isPilotageBlocked(final JsonObject writableState) {
 		return "en_pause".equals(writableState.getString("session_state")) || writableState.getBoolean("isSubmitted", false);
 	}
@@ -384,6 +389,21 @@ public class SubjectCopyController extends ControllerHelper {
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	public void reportCopy(final HttpServerRequest request) {
 		writeCopy(request, CopyAction.REPORTCOPY);
+	}
+
+	@Post("/subject-copy/:id/start")
+	@ApiDoc("Starts the time limit of a subject copy, once (sql/052).")
+	@ResourceFilter(SubjectCopyLearnerAccess.class)
+	@SecuredAction(value = "", type = ActionType.RESOURCE)
+	public void startCopy(final HttpServerRequest request) {
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null) {
+				unauthorized(request);
+				return;
+			}
+			// Une copie déjà rendue ne repart pas : la requête ne touche aucune ligne et rend 404.
+			subjectCopyService.start(request.params().get("id"), user, notEmptyResponseHandler(request));
+		});
 	}
 
 	@Post("/subject-copy/:id/last-grain/:grainCopyId")
@@ -550,6 +570,10 @@ public class SubjectCopyController extends ControllerHelper {
 					subjectCopyService.checkCopyWritable(Long.toString(resource.getLong("subject_copy_id")), writable -> {
 						if (writable.isLeft() || isPilotageBlocked(writable.right().getValue())) {
 							Renders.badRequest(request, "exercizer.pilotage.copy.submitted");
+							return;
+						}
+						if (isTimeUp(writable.right().getValue())) {
+							Renders.badRequest(request, "exercizer.time.limit.over");
 							return;
 						}
 						grainCopyService.update(resource, mode.getSubjectCopyState(), notEmptyResponseHandler(request));

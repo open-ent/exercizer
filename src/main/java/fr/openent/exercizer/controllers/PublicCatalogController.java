@@ -652,7 +652,7 @@ public class PublicCatalogController extends ControllerHelper {
 	public static JsonObject publicSubject(final JsonObject subject) {
 		final JsonObject result = new JsonObject();
 		for (final String key : new String[]{"id", "title", "description", "picture", "max_score", "type",
-				"large_display", "question_count", "level_ids", "discipline_ids", "alignments", "modified"}) {
+				"large_display", "time_limit_seconds", "question_count", "level_ids", "discipline_ids", "alignments", "modified"}) {
 			if (subject.containsKey(key)) result.put(key, subject.getValue(key));
 		}
 		if (result.getValue("description") instanceof String) {

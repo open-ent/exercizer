@@ -57,6 +57,8 @@ export interface Subject {
   type?: SubjectType;
   /** Passation en grand format pour les jeunes élèves (sql/043), recopiée sur la distribution. */
   large_display?: boolean;
+  /** Temps limité en secondes (sql/052), recopié sur la distribution ; `null` : pas de limite. */
+  time_limit_seconds?: number | null;
   files?: SubjectDocument[];
   /**
    * Les partages du sujet (modèle entcore) : une entrée par personne ou par groupe, qui porte en
@@ -136,6 +138,8 @@ export interface SubjectScheduled {
   display_mode?: DisplayMode;
   /** Grand format (sql/043) : gros caractères, une question à l'écran, énoncé lu à voix haute. */
   large_display?: boolean;
+  /** Temps limité en secondes (sql/052), décompté depuis l'ouverture de la copie. */
+  time_limit_seconds?: number | null;
   /** Les destinataires sont prévenus d'un changement de dates. */
   is_notify?: boolean;
   /** Archives : décomptes calculés par le serveur, et corrigé historique (un seul fichier). */
@@ -173,6 +177,8 @@ export interface SubjectCopy {
   calculated_score?: number | null;
   comment?: string;
   has_been_started?: boolean;
+  /** Départ du chrono du temps limité (sql/052), posé par le serveur à l'ouverture. */
+  started_at?: string | null;
   submitted_date?: string | null;
   is_correction_on_going?: boolean;
   is_corrected?: boolean;

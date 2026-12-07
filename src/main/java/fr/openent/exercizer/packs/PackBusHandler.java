@@ -21,7 +21,7 @@ import java.util.Map;
  * <p>Un sujet de pack est un sujet du catalogue du compte technique, repéré par l'identifiant
  * global de la ressource ({@code pack_global_id}). Document attendu :
  * <pre>
- * { "subject": {title, description, picture, type, large_display, authors_contributors},
+ * { "subject": {title, description, picture, type, large_display, time_limit_seconds, authors_contributors},
  *   "levels": ["CE1"], "disciplines": ["MATHEMATIQUES"],
  *   "grains": [{grain_type_id, order_by, grain_data: {…}}] }
  * </pre>
@@ -163,6 +163,12 @@ public class PackBusHandler implements Handler<Message<JsonObject>> {
         }));
     }
 
+    /** Le temps limité d'un sujet de pack, en secondes : un entier positif, sinon pas de limite. */
+    static Integer timeLimit(final JsonObject subject) {
+        final Object value = subject.getValue("time_limit_seconds");
+        return value instanceof Number && ((Number) value).intValue() > 0 ? ((Number) value).intValue() : null;
+    }
+
     private void write(Long id, boolean created, String globalId, JsonObject owner, JsonObject document,
                        JsonArray alignments, Handler<Either<String, JsonObject>> handler) {
         final JsonObject subject = document.getJsonObject("subject", new JsonObject());
@@ -175,15 +181,16 @@ public class PackBusHandler implements Handler<Message<JsonObject>> {
                 .add(subject.getString("authors_contributors", owner.getString("name")))
                 .add(subject.getString("type", "interactive"))
                 .add(subject.getBoolean("large_display", false))
+                .add(timeLimit(subject))
                 .add(globalId);
         if (created) {
             s.prepared("INSERT INTO " + S + "subject (title, description, picture, authors_contributors, type, "
-                    + "large_display, pack_global_id, id, folder_id, owner, owner_username, max_score, "
-                    + "is_library_subject, is_deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, true, false)",
+                    + "large_display, time_limit_seconds, pack_global_id, id, folder_id, owner, owner_username, max_score, "
+                    + "is_library_subject, is_deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, true, false)",
                     fields.copy().add(id).add(owner.getString("id")).add(owner.getString("name")));
         } else {
             s.prepared("UPDATE " + S + "subject SET title = ?, description = ?, picture = ?, authors_contributors = ?, "
-                    + "type = ?, large_display = ?, pack_global_id = ?, is_deleted = false, modified = NOW() WHERE id = ?",
+                    + "type = ?, large_display = ?, time_limit_seconds = ?, pack_global_id = ?, is_deleted = false, modified = NOW() WHERE id = ?",
                     fields.copy().add(id));
             // Le contenu d'un sujet de pack est celui du pack : il est remplacé, pas fusionné.
             for (String table : new String[]{"grain", "subject_section", "subject_level", "subject_discipline",

@@ -958,6 +958,17 @@ export const setCurrentGrain = (subjectCopyId: number, grainCopyId: number) =>
   sendVoid('POST', `/exercizer/subject-copy/${subjectCopyId}/last-grain/${grainCopyId}`);
 
 /**
+ * Ouvre la copie : pose le départ du chrono du temps limité (sql/052), une seule fois, et rend le
+ * temps déjà écoulé selon le serveur.
+ */
+export const startCopy = (subjectCopyId: number) =>
+  send<{ id: number; started_at: string; elapsed_seconds: number }>(
+    'POST',
+    `/exercizer/subject-copy/${subjectCopyId}/start`,
+    {},
+  );
+
+/**
  * La copie est-elle encore modifiable ? Le serveur répond non dès que l'enseignant a commencé à
  * la corriger — un élève ne doit pas pouvoir rendre par-dessus une correction en cours.
  *

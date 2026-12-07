@@ -111,4 +111,10 @@ public interface ISubjectCopyService {
      * @param handler the handler, returns {"sessionState":..., "isSubmitted": boolean}
      */
     void checkCopyWritable(final String subjectCopyId, final Handler<Either<String, JsonObject>> handler);
+
+    /**
+     * Ouverture de la copie par son élève : pose le départ du chrono du temps limité (sql/052), une
+     * seule fois. Rend {@code started_at} et {@code elapsed_seconds}, le temps déjà écoulé.
+     */
+    void start(final String subjectCopyId, final UserInfos user, final Handler<Either<String, JsonObject>> handler);
 }

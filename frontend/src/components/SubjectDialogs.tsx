@@ -32,6 +32,7 @@ import {
 } from '../api';
 import { isClassified } from '../catalog';
 import { WORKFLOW } from '../rights';
+import { parseTimeLimit, splitTimeLimit, timeLimitOf } from '../timeLimit';
 import { Classification, Subject } from '../types';
 import {
   ClassificationFields,
@@ -57,6 +58,9 @@ interface SubjectFieldValues {
   picture: string;
   /** Passation en grand format pour les jeunes élèves (sql/043). */
   large_display: boolean;
+  /** Temps limité (sql/052), saisi en minutes et secondes ; vides : pas de limite. */
+  time_limit_minutes: string;
+  time_limit_seconds: string;
 }
 
 function SubjectFields({
@@ -128,6 +132,43 @@ function SubjectFields({
             {t('exercizer.subject.large.display.help')}
           </small>
         </div>
+        <fieldset className="mt-16" data-time-limit-fields>
+          <legend className="form-label fs-6 mb-8">
+            {t('exercizer.subject.time.limit', { defaultValue: 'Temps limité (facultatif)' })}
+          </legend>
+          <div className="d-flex align-items-center gap-8">
+            <FormControl id={`${id}-time-minutes`} className="d-flex align-items-center gap-8">
+              <Input
+                type="number"
+                size="md"
+                min={0}
+                max={180}
+                style={{ width: 90 }}
+                value={value.time_limit_minutes}
+                onChange={(event) => onChange({ ...value, time_limit_minutes: event.target.value })}
+              />
+              <Label className="m-0">{t('exercizer.minute.short', { defaultValue: 'min' })}</Label>
+            </FormControl>
+            <FormControl id={`${id}-time-seconds`} className="d-flex align-items-center gap-8">
+              <Input
+                type="number"
+                size="md"
+                min={0}
+                max={59}
+                style={{ width: 90 }}
+                value={value.time_limit_seconds}
+                onChange={(event) => onChange({ ...value, time_limit_seconds: event.target.value })}
+              />
+              <Label className="m-0">{t('exercizer.second.short', { defaultValue: 's' })}</Label>
+            </FormControl>
+          </div>
+          <small className="d-block text-gray-700 mt-4">
+            {t('exercizer.subject.time.limit.help', {
+              defaultValue:
+                "Le chrono part quand l'élève ouvre sa copie ; à zéro, elle est rendue telle quelle. Une prolongation accordée en pilotage s'y ajoute. Laisser vide : pas de limite.",
+            })}
+          </small>
+        </fieldset>
       </div>
 
       <MediaLibrary
@@ -183,6 +224,8 @@ export function NewSubjectDialog({
     description: '',
     picture: '',
     large_display: !!theme?.is1d,
+    time_limit_minutes: '',
+    time_limit_seconds: '',
   });
   const [error, setError] = useState<string | null>(null);
   // Niveaux, matières et programme dès la création : ils suivront le sujet jusqu'au catalogue (la
@@ -198,6 +241,7 @@ export function NewSubjectDialog({
         description: fields.description,
         picture: fields.picture || undefined,
         large_display: fields.large_display,
+        time_limit_seconds: parseTimeLimit(fields.time_limit_minutes, fields.time_limit_seconds) ?? null,
         folder_id: folderId,
       });
       // Le sujet existe déjà : un échec du classement ne doit pas le faire recréer. Il se reprend
@@ -357,6 +401,9 @@ export function NewSubjectDialog({
             isLoading={create.isPending}
             onClick={() => {
               if (!fields.title.trim()) return setError(t('exercizer.check.title'));
+              if (parseTimeLimit(fields.time_limit_minutes, fields.time_limit_seconds) === undefined) {
+                return setError(t('exercizer.check.time.limit', { defaultValue: 'Le temps limité doit être compris entre 1 seconde et 3 heures.' }));
+              }
               setError(null);
               create.mutate();
             }}
@@ -386,6 +433,10 @@ export function SubjectPropertiesDialog({
     description: subject.description ?? '',
     picture: subject.picture ?? '',
     large_display: !!subject.large_display,
+    ...(() => {
+      const split = splitTimeLimit(timeLimitOf(subject));
+      return { time_limit_minutes: split.minutes, time_limit_seconds: split.seconds };
+    })(),
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -397,6 +448,7 @@ export function SubjectPropertiesDialog({
         description: fields.description,
         picture: fields.picture,
         large_display: fields.large_display,
+        time_limit_seconds: parseTimeLimit(fields.time_limit_minutes, fields.time_limit_seconds) ?? null,
       }),
     onSuccess: onSaved,
     onError: () => setError(t('exercizer.error')),
@@ -425,6 +477,9 @@ export function SubjectPropertiesDialog({
           isLoading={save.isPending}
           onClick={() => {
             if (!fields.title.trim()) return setError(t('exercizer.check.title'));
+            if (parseTimeLimit(fields.time_limit_minutes, fields.time_limit_seconds) === undefined) {
+              return setError(t('exercizer.check.time.limit', { defaultValue: 'Le temps limité doit être compris entre 1 seconde et 3 heures.' }));
+            }
             setError(null);
             save.mutate();
           }}

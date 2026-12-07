@@ -237,6 +237,10 @@ public final class OeipSubjectReader {
         if (source.getValue("large_display") instanceof Boolean) {
             subject.put("large_display", source.getBoolean("large_display"));
         }
+        if (source.getValue("time_limit_seconds") instanceof Number
+                && ((Number) source.getValue("time_limit_seconds")).intValue() > 0) {
+            subject.put("time_limit_seconds", ((Number) source.getValue("time_limit_seconds")).intValue());
+        }
         if (source.getValue("type") != null && !"interactive".equals(source.getValue("type"))) {
             report.dropped("exercizer.oeip.subject.type",
                     "« " + title + " » est un sujet de type « " + source.getValue("type")

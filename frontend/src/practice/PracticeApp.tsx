@@ -5,9 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import { formatScore } from '../correction';
 import { AnswerFields } from '../features/copies/AnswerFields';
+import { TimeLimitBanner, useCountdown } from '../features/TimeLimitBanner';
 import { GrainCopyDocuments, GrainCopyHeader } from '../features/copies/GrainCopyHeader';
 import { GRAIN, isQuestion } from '../grains';
 import { mediaLabels, playableHtml } from '../media';
+import { formatClock, formatDuration, timeLimitOf } from '../timeLimit';
 import { GrainCopy, GrainCustomCopyData } from '../types';
 import { sanitizeHtml } from '../zones';
 import {
@@ -126,6 +128,15 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState(false);
   const replayed = useRef(false);
+  // Temps limité (sql/052) : les questions restent cachées jusqu'à « Commencer », puis le chrono
+  // tourne ; à zéro, les réponses données sont corrigées telles quelles. Rien n'est gardé côté
+  // serveur : recharger la page recommence l'exercice.
+  const limit = timeLimitOf(detail.data?.subject);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [usedSeconds, setUsedSeconds] = useState<number | null>(null);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
 
   const grains = useMemo(
     () => [...(detail.data?.grains ?? [])].sort((a, b) => a.order_by - b.order_by || a.id - b.id),
@@ -136,6 +147,10 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const submit = async (given: Record<number, GrainCustomCopyData>) => {
     setChecking(true);
     setError(false);
+    if (startedAt !== null) {
+      setUsedSeconds(Math.min(limit ?? Infinity, Math.round((Date.now() - startedAt) / 1000)));
+      setDeadline(null);
+    }
     try {
       const body = grains
         .filter((grain) => isQuestion(grain.grain_type_id))
@@ -162,6 +177,15 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail.data, user.isLoading, connected]);
 
+  const remaining = useCountdown(deadline, () => {
+    if (!result && !checking) void submit(answersRef.current);
+  });
+  const start = () => {
+    const now = Date.now();
+    setStartedAt(now);
+    setDeadline(now + (limit ?? 0) * 1000);
+  };
+
   const leaveFor = (url: string) => {
     savePending(subjectId, answers);
     window.location.href = url;
@@ -173,13 +197,44 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const resultOf = (grainId: number) => result?.grains.find((item) => item.grain_id === grainId);
   const sectionOf = (grain: PublicGrain) => detail.data.sections.find((section) => section.id === grain.section_id);
   const ratio = result && result.max_score > 0 ? result.score / result.max_score : 0;
+  const units = { min: t('exercizer.minute.short', { defaultValue: 'min' }), s: t('exercizer.second.short', { defaultValue: 's' }) };
+
+  // Exercice chronométré, pas encore commencé : la règle du jeu, et rien d'autre à l'écran.
+  if (limit !== null && startedAt === null && !result) {
+    return (
+      <article>
+        <section className="card p-24 mb-16 text-center" data-testid="practice-time-limit-intro">
+          <p className="fs-4 mb-8" aria-hidden="true">
+            ⏱
+          </p>
+          <p className="mb-16">
+            {t('exercizer.practice.time.limit.intro', {
+              defaultValue: 'Exercice chronométré : vous avez [[time]]. À la fin du temps, vos réponses sont corrigées telles quelles.',
+              time: formatDuration(limit, units),
+            })}
+          </p>
+          <button type="button" className="ps-btn ps-btn--primary ps-btn--lg" onClick={start} data-testid="practice-start">
+            {t('exercizer.summary.start', { defaultValue: 'Commencer' })}
+          </button>
+        </section>
+      </article>
+    );
+  }
 
   return (
     <article>
+      {remaining !== null && limit !== null && !result && <TimeLimitBanner remaining={remaining} total={limit} />}
       {result && (
         <section className="ps-result" aria-live="polite" data-testid="practice-result">
           <p className="ps-result__score">
             {formatScore(result.score)} / {formatScore(result.max_score)}
+            {usedSeconds !== null && limit !== null && (
+              <small data-testid="practice-used-time">
+                {usedSeconds >= limit
+                  ? t('exercizer.practice.time.over', { defaultValue: 'Temps écoulé ([[time]])', time: formatClock(limit) })
+                  : t('exercizer.practice.time.used', { defaultValue: 'En [[time]] sur [[limit]]', time: formatClock(usedSeconds), limit: formatClock(limit) })}
+              </small>
+            )}
             <small>{ratio >= 0.8 ? 'Excellent !' : ratio >= 0.5 ? 'Bien joué, encore un effort.' : 'Relisez les corrections, puis recommencez.'}</small>
           </p>
           <p className="ps-visually-hidden">

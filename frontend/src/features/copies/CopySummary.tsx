@@ -2,6 +2,7 @@ import { Alert, Heading } from '@open-ent/react';
 import { useTranslation } from 'react-i18next';
 
 import type { CopySummary as Summary } from '../../summary';
+import { formatDuration } from '../../timeLimit';
 import { formatDateTime } from '../../utils';
 
 /**
@@ -16,6 +17,19 @@ export function CopySummary({ summary }: { summary: Summary }) {
         {t('exercizer.summary')}
       </Heading>
 
+      {summary.timeLimitSeconds !== null && (
+        <div data-summary-time-limit={summary.timeLimitSeconds}>
+          <Alert type="info" className="mb-16">
+            {t('exercizer.summary.time.limit', {
+              defaultValue: 'Temps limité : [[time]]. Le chrono part quand vous commencez ; à la fin du temps, votre copie est rendue telle quelle.',
+              time: formatDuration(summary.timeLimitSeconds, {
+                min: t('exercizer.minute.short', { defaultValue: 'min' }),
+                s: t('exercizer.second.short', { defaultValue: 's' }),
+              }),
+            })}
+          </Alert>
+        </div>
+      )}
       {summary.mode === 'training' ? (
         <p data-summary-training>{t('exercizer.summary.training')}</p>
       ) : (

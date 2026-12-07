@@ -24,6 +24,8 @@ export interface PracticeSubject {
   level_ids?: number[];
   discipline_ids?: number[];
   question_count?: number;
+  /** Temps limité en secondes (sql/052) : le chrono part au clic sur « Commencer ». */
+  time_limit_seconds?: number | null;
   alignments?: Array<{ id: string; code?: string | null; label?: string | null }>;
 }
 

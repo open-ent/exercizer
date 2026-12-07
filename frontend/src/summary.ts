@@ -1,3 +1,4 @@
+import { allowedSeconds, timeLimitOf } from './timeLimit';
 import type { SubjectCopy, SubjectScheduled } from './types';
 
 /** Ce que le récapitulatif de début de copie montre à l'élève (parité `perform-summary.html` de l'ancienne IHM). */
@@ -12,6 +13,8 @@ export interface CopySummary {
   randomOrder: boolean;
   /** Durée estimée en minutes, ou `null` si elle n'est pas définie. */
   durationMinutes: number | null;
+  /** Temps limité en secondes (prolongation de l'élève comprise), ou `null` s'il n'y en a pas. */
+  timeLimitSeconds: number | null;
   description: string;
 }
 
@@ -21,7 +24,12 @@ export interface CopySummary {
  * estimée et la consigne générale.
  * Exemple : sujet à envoi unique, échéance le 12/11, durée 30 min → `mode: 'one-shot'`, `durationMinutes: 30`.
  */
-export function copySummary(scheduled: SubjectScheduled, copy: Pick<SubjectCopy, 'is_training_copy'>, now: Date = new Date()): CopySummary {
+export function copySummary(
+  scheduled: SubjectScheduled,
+  copy: Pick<SubjectCopy, 'is_training_copy' | 'extra_time_minutes'>,
+  now: Date = new Date(),
+): CopySummary {
+  const limit = timeLimitOf(scheduled);
   const training = !!copy.is_training_copy;
   const begin = scheduled.begin_date ? new Date(scheduled.begin_date) : null;
   const duration = Number(scheduled.estimated_duration);
@@ -31,6 +39,7 @@ export function copySummary(scheduled: SubjectScheduled, copy: Pick<SubjectCopy,
     dueDate: scheduled.due_date || null,
     randomOrder: !!scheduled.random_display,
     durationMinutes: Number.isFinite(duration) && duration > 0 ? duration : null,
+    timeLimitSeconds: limit === null ? null : allowedSeconds(limit, copy.extra_time_minutes),
     description: scheduled.description ?? '',
   };
 }

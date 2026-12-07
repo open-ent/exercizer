@@ -1221,5 +1221,17 @@
   "exercizer.grain.mindmap.preview": "Map preview",
   "exercizer.grain.mindmap.view": "Mind map",
   "exercizer.grain.mindmap.answer": "Box [[rank]]",
-  "exercizer.grain.mindmap.missing": "The map of this question cannot be found."
+  "exercizer.grain.mindmap.missing": "The map of this question cannot be found.",
+  "exercizer.minute.short": "min",
+  "exercizer.second.short": "s",
+  "exercizer.time.limit": "Time limit",
+  "exercizer.time.limit.remaining": "[[time]] left",
+  "exercizer.time.limit.over": "Time is up: your copy has been handed in as it is.",
+  "exercizer.summary.time.limit": "Time limit: [[time]]. The timer starts when you begin; when time is up, your copy is handed in as it is.",
+  "exercizer.subject.time.limit": "Time limit (optional)",
+  "exercizer.subject.time.limit.help": "The timer starts when the student opens their copy; at zero, it is handed in as it is. Extra time granted in live monitoring is added. Leave empty for no limit.",
+  "exercizer.check.time.limit": "The time limit must be between 1 second and 3 hours.",
+  "exercizer.practice.time.limit.intro": "Timed exercise: you have [[time]]. When time is up, your answers are marked as they are.",
+  "exercizer.practice.time.over": "Time is up ([[time]])",
+  "exercizer.practice.time.used": "In [[time]] out of [[limit]]"
 }

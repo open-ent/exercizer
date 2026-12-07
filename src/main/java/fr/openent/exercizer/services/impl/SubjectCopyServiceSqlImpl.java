@@ -346,12 +346,31 @@ public class SubjectCopyServiceSqlImpl extends AbstractExercizerServiceSqlImpl i
         }));
     }
 
+    /** Secondes accordées après la fin du temps limité, le temps que la dernière réponse arrive. */
+    static final int TIME_LIMIT_GRACE = 20;
+
+    @Override
+    public void start(final String subjectCopyId, final UserInfos user, final Handler<Either<String, JsonObject>> handler) {
+        // Le départ n'est posé qu'une fois : rouvrir la copie ne rend pas de temps. Le serveur rend
+        // aussi le temps déjà écoulé, pour que le compte à rebours ne dépende pas de l'horloge du poste.
+        final String query = "UPDATE " + resourceTable + " SET started_at = COALESCE(started_at, NOW()), has_been_started = true " +
+                "WHERE id = ? AND owner = ? AND submitted_date IS NULL " +
+                "RETURNING id, started_at, FLOOR(EXTRACT(EPOCH FROM (NOW()::timestamp - started_at)))::int AS elapsed_seconds";
+        sql.prepared(query, new JsonArray().add(Sql.parseId(subjectCopyId)).add(user.getUserId()),
+                SqlResult.validUniqueResultHandler(handler));
+    }
+
     /**
      * @see fr.openent.exercizer.services.ISubjectCopyService
      */
     @Override
     public void checkCopyWritable(final String subjectCopyId, final Handler<Either<String, JsonObject>> handler) {
-        final String query = "SELECT ss.session_state, (sc.submitted_date IS NOT NULL) AS \"isSubmitted\" " +
+        // Temps limité (sql/052) : écoulé quand le chrono, parti à l'ouverture, a dépassé le temps du
+        // sujet plus la prolongation de l'élève — avec TIME_LIMIT_GRACE secondes pour la dernière
+        // réponse, envoyée par le navigateur au moment même où le compte à rebours tombe à zéro.
+        final String query = "SELECT ss.session_state, (sc.submitted_date IS NOT NULL) AS \"isSubmitted\", " +
+                "(ss.time_limit_seconds IS NOT NULL AND sc.started_at IS NOT NULL AND NOT sc.is_training_copy AND NOW()::timestamp > sc.started_at + " +
+                "make_interval(secs => ss.time_limit_seconds + 60 * COALESCE(sc.extra_time_minutes, 0) + " + TIME_LIMIT_GRACE + ")) AS \"isTimeUp\" " +
                 "FROM " + resourceTable + " AS sc " +
                 "INNER JOIN " + schema + "subject_scheduled AS ss ON ss.id = sc.subject_scheduled_id " +
                 "WHERE sc.id = ?";

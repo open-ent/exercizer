@@ -13,6 +13,7 @@ import {
   getGrainsScheduled,
   getSubjectsScheduledAsStudent,
   setCurrentGrain,
+  startCopy,
   submitCopy,
   updateGrainCopy,
 } from '../api';
@@ -30,12 +31,14 @@ import { CopySummary } from '../features/copies/CopySummary';
 import { LargePerform } from '../features/copies/LargePerform';
 import { PilotageBanner, usePilotage } from '../features/PilotageBanner';
 import { SaveStatus } from '../features/SaveStatus';
+import { TimeLimitBanner, useCountdown } from '../features/TimeLimitBanner';
 import { LoadError } from '../features/LoadError';
 import { isQuestion } from '../grains';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { hasAnswer } from '../navigation';
 import { groupCopiesBySection } from '../sections';
 import { copySummary, startsOnSummary } from '../summary';
+import { allowedSeconds, deadlineFrom, timeLimitOf } from '../timeLimit';
 import { GrainCopy, GrainCustomCopyData, ScheduledSection, SubjectCopy } from '../types';
 import { formatDateTime } from '../utils';
 
@@ -175,10 +178,33 @@ export function PerformCopy() {
     void setCurrentGrain(subjectCopyId, first.id).catch(() => undefined);
   };
 
+  // Temps limité (sql/052) : le chrono part quand l'élève quitte le récapitulatif pour la première
+  // question — ou dès l'ouverture s'il avait déjà commencé. Le serveur pose le départ une fois et
+  // rend le temps écoulé : recharger la page ne rend pas de temps.
+  const limit = timeLimitOf(scheduled);
+  const allowed = limit === null ? null : allowedSeconds(limit, copy?.extra_time_minutes);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [timeUp, setTimeUp] = useState(false);
+  const timed = allowed !== null && !!copy && !copy.submitted_date;
+  const shouldStart = timed && deadline === null && (onSummary === false || !!copy?.started_at);
+  useEffect(() => {
+    if (!shouldStart || !copy || allowed === null) return;
+    let cancelled = false;
+    startCopy(copy.id)
+      .then((started) => {
+        if (!cancelled) setDeadline(deadlineFrom(allowed, Number(started?.elapsed_seconds) || 0, Date.now()));
+      })
+      // Copie déjà rendue entre-temps : pas de chrono, le serveur garde la main.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldStart, copy, allowed]);
+
   const onAnswerChange = (grainCopy: GrainCopy, next: GrainCustomCopyData) => {
-    // Séance en pause ou copie remise d'office : on n'envoie même pas la requête, le serveur la
-    // refuserait.
-    if (pilotage.readOnly || grainCopy.unreadable) return;
+    // Séance en pause, copie remise d'office ou temps écoulé : on n'envoie même pas la requête, le
+    // serveur la refuserait.
+    if (pilotage.readOnly || timeUp || grainCopy.unreadable) return;
     const updated: GrainCopy = {
       ...grainCopy,
       grain_copy_data: { ...grainCopy.grain_copy_data, custom_copy_data: next },
@@ -219,6 +245,14 @@ export function PerformCopy() {
         ),
       );
     },
+  });
+
+  // À zéro : la copie est rendue telle quelle, sans confirmation — c'est la règle annoncée au
+  // récapitulatif. Une copie que l'enseignant corrige déjà, ou une séance en pause, reste en l'état.
+  const remaining = useCountdown(deadline, () => {
+    setTimeUp(true);
+    setConfirming(false);
+    if (!pilotage.readOnly && !submit.isPending) submit.mutate();
   });
 
   if (copiesQuery.isLoading || scheduledQuery.isLoading) {
@@ -299,6 +333,14 @@ export function PerformCopy() {
   );
   const banners = (
     <>
+      {remaining !== null && allowed !== null && (
+        <TimeLimitBanner remaining={remaining} total={allowed} large={large} />
+      )}
+      {timeUp && (
+        <Alert type="warning" className="mb-16" data-time-up>
+          {t('exercizer.time.limit.over', { defaultValue: 'Temps écoulé : votre copie est rendue telle quelle.' })}
+        </Alert>
+      )}
       <PilotageBanner pilotage={pilotage} />
 
       {!canSubmit && !copy.is_training_copy && (
@@ -401,7 +443,7 @@ export function PerformCopy() {
           onGoTo={goTo}
           hasAnswer={hasAnswer}
           onAnswerChange={onAnswerChange}
-          readOnly={(!canSubmit && !copy.is_training_copy) || pilotage.readOnly}
+          readOnly={(!canSubmit && !copy.is_training_copy) || pilotage.readOnly || timeUp}
           reference={instantCheck ? referenceQuery.data : undefined}
           banners={banners}
           actions={actions}
@@ -516,7 +558,7 @@ export function PerformCopy() {
                   grainTypeId={grainCopy.grain_type_id}
                   data={grainCopy.grain_copy_data.custom_copy_data ?? {}}
                   onChange={(next) => onAnswerChange(grainCopy, next)}
-                  readOnly={(!canSubmit && !copy.is_training_copy) || pilotage.readOnly || !!grainCopy.unreadable}
+                  readOnly={(!canSubmit && !copy.is_training_copy) || pilotage.readOnly || timeUp || !!grainCopy.unreadable}
                 />
               </article>
             ))}

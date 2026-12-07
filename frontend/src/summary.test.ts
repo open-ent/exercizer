@@ -26,6 +26,11 @@ describe('copySummary', () => {
     expect(copySummary({ ...base, begin_date: '2026-10-25T08:00:00' }, {}, now).futureStart).toBe('2026-10-25T08:00:00');
     expect(copySummary({ ...base, begin_date: '2026-10-20T08:00:00' }, {}, now).futureStart).toBeNull();
   });
+  it('temps limité : celui du sujet, plus la prolongation de l’élève', () => {
+    expect(copySummary({ ...base }, {}, now).timeLimitSeconds).toBeNull();
+    expect(copySummary({ ...base, time_limit_seconds: 90 }, {}, now).timeLimitSeconds).toBe(90);
+    expect(copySummary({ ...base, time_limit_seconds: 90 }, { extra_time_minutes: 1 }, now).timeLimitSeconds).toBe(150);
+  });
   it('copie d’entraînement : mention d’entraînement, ni date à venir', () => {
     expect(copySummary({ ...base, is_one_shot_submit: true, begin_date: '2026-10-25T08:00:00' }, { is_training_copy: true }, now)).toMatchObject({ mode: 'training', futureStart: null });
   });

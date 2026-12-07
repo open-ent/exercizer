@@ -390,9 +390,9 @@ public class CatalogServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
                     .add(user.getUserId()).add(user.getUsername()).add(catalogSubjectId);
             // Le dossier n'est retenu que s'il appartient à l'usager ; sinon le sujet arrive à la racine.
             s.prepared("INSERT INTO " + S + "subject (id, folder_id, owner, owner_username, title, description, picture, " +
-                            "max_score, is_library_subject, is_deleted, authors_contributors, type, large_display) " +
+                            "max_score, is_library_subject, is_deleted, authors_contributors, type, large_display, time_limit_seconds) " +
                             "SELECT ?, (SELECT f.id FROM " + S + "folder AS f WHERE f.id = ? AND f.owner = ?), ?, ?, " +
-                            "s.title, s.description, s.picture, s.max_score, false, false, s.authors_contributors, s.type, s.large_display " +
+                            "s.title, s.description, s.picture, s.max_score, false, false, s.authors_contributors, s.type, s.large_display, s.time_limit_seconds " +
                             "FROM " + S + "subject AS s WHERE s.id = ? AND " + CATALOG_GUARD
                             + CatalogSql.packAccessGuard(user.getStructures(), copyValues),
                     copyValues);
@@ -418,8 +418,8 @@ public class CatalogServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
             final SqlStatementsBuilder s = new SqlStatementsBuilder();
             s.prepared("SELECT " + S + "merge_users(?,?)", new JsonArray().add(user.getUserId()).add(user.getUsername()));
             s.prepared("INSERT INTO " + S + "subject (id, folder_id, owner, owner_username, title, description, picture, " +
-                            "max_score, is_library_subject, is_deleted, authors_contributors, type, large_display) " +
-                            "SELECT ?, NULL, ?, ?, s.title, s.description, s.picture, s.max_score, true, false, ?, s.type, s.large_display " +
+                            "max_score, is_library_subject, is_deleted, authors_contributors, type, large_display, time_limit_seconds) " +
+                            "SELECT ?, NULL, ?, ?, s.title, s.description, s.picture, s.max_score, true, false, ?, s.type, s.large_display, s.time_limit_seconds " +
                             "FROM " + S + "subject AS s WHERE s.id = ? AND s.owner = ? " +
                             "AND s.is_library_subject = false AND s.is_deleted = false",
                     new JsonArray().add(newId).add(user.getUserId()).add(user.getUsername())
