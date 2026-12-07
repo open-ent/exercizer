@@ -522,7 +522,8 @@ public class PublicCatalogController extends ControllerHelper {
 	 */
 	private String origin(final HttpServerRequest request) {
 		final String configured = publicConfig().getString("canonical-host", "");
-		if (!configured.isEmpty()) return configured.replaceAll("/+$", "");
+		// Une clé présente mais vide (${EXERCIZER_PUBLIC_HOST:-}) est lue comme null : getString ne retombe pas sur le défaut.
+		if (configured != null && !configured.isEmpty()) return configured.replaceAll("/+$", "");
 		final String proto = request.getHeader("X-Forwarded-Proto") != null ? request.getHeader("X-Forwarded-Proto")
 				: (config.getBoolean("ssl", false) ? "https" : "http");
 		final String host = request.getHeader("X-Forwarded-Host") != null ? request.getHeader("X-Forwarded-Host")
