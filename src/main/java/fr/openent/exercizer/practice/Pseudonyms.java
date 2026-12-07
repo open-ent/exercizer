@@ -53,7 +53,7 @@ public final class Pseudonyms {
 	}
 
 	/** Forme de comparaison : minuscules, sans accent ni séparateur, chiffres-lettres remplacés. */
-	static String reduce(final String pseudo) {
+	public static String reduce(final String pseudo) {
 		final String noAccent = Normalizer.normalize(pseudo, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
 		return noAccent.toLowerCase(Locale.ROOT).replaceAll("[\\s_-]", "")
 				.replace('0', 'o').replace('1', 'i').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't');

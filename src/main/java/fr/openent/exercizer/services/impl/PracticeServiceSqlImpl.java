@@ -172,9 +172,112 @@ public class PracticeServiceSqlImpl {
 		sql.prepared(query, new JsonArray().add(userId).add(userId), SqlResult.validResultHandler(handler));
 	}
 
+	/**
+	 * Le pseudo de l'usager, et {@code removed} : la modération lui a retiré un pseudo depuis sa dernière
+	 * visite (sql/055) — « Mes résultats » le lui dit.
+	 */
 	public void pseudo(final String userId, final Handler<Either<String, JsonObject>> handler) {
-		sql.prepared("SELECT pseudo FROM " + S + "practice_profile WHERE user_id = ?", new JsonArray().add(userId),
-				SqlResult.validUniqueResultHandler(handler));
+		sql.prepared("SELECT (SELECT pseudo FROM " + S + "practice_profile WHERE user_id = ?) AS pseudo, " +
+						"EXISTS (SELECT 1 FROM " + S + "practice_pseudo_moderation WHERE user_id = ? AND NOT seen) AS removed",
+				new JsonArray().add(userId).add(userId), SqlResult.validUniqueResultHandler(handler));
+	}
+
+	/** L'usager a vu que son pseudo avait été retiré (il en pose un autre, ou reste anonyme). */
+	public void moderationSeen(final String userId) {
+		sql.prepared("UPDATE " + S + "practice_pseudo_moderation SET seen = true WHERE user_id = ? AND NOT seen",
+				new JsonArray().add(userId), SqlResult.validRowsResultHandler(ignored -> { }));
+	}
+
+	/** Le pseudo est-il interdit par la modération ? (forme réduite, cf. {@code Pseudonyms.reduce}) */
+	public void isBanned(final String pseudo, final Handler<Boolean> handler) {
+		sql.prepared("SELECT 1 FROM " + S + "practice_banned_pseudo WHERE reduced = ?",
+				new JsonArray().add(fr.openent.exercizer.practice.Pseudonyms.reduce(pseudo)),
+				SqlResult.validResultHandler(event -> handler.handle(event.isRight() && !event.right().getValue().isEmpty())));
+	}
+
+	// ── Modération des pseudos (modérateurs du catalogue, sql/055) ───────────────────
+
+	public static final int MODERATION_PAGE = 50;
+
+	/**
+	 * L'écran de modération : les pseudos (les plus récents d'abord, filtrés par {@code q}), avec le nombre
+	 * d'exercices où chacun est classé ; les pseudos interdits ; les dernières décisions. Le pseudo, unique,
+	 * sert de clé : l'identité de son auteur ne sort jamais.
+	 */
+	public void moderation(final String q, final int offset, final Handler<Either<String, JsonObject>> handler) {
+		final String like = "%" + (q == null ? "" : q.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")) + "%";
+		sql.prepared("SELECT p.pseudo, p.modified, " +
+						"(SELECT COUNT(DISTINCT a.subject_id) FROM " + S + "practice_attempt AS a WHERE a.user_id = p.user_id) AS exercises, " +
+						"COUNT(*) OVER () AS total FROM " + S + "practice_profile AS p WHERE p.pseudo ILIKE ? " +
+						"ORDER BY p.modified DESC LIMIT " + MODERATION_PAGE + " OFFSET ?",
+				new JsonArray().add(like).add(Math.max(0, offset)), SqlResult.validResultHandler(pseudos -> {
+					if (pseudos.isLeft()) {
+						handler.handle(new Either.Left<>(pseudos.left().getValue()));
+						return;
+					}
+					sql.prepared("SELECT pseudo, banned_by_name, created FROM " + S + "practice_banned_pseudo " +
+							"ORDER BY created DESC LIMIT 500", new JsonArray(), SqlResult.validResultHandler(banned -> {
+						if (banned.isLeft()) {
+							handler.handle(new Either.Left<>(banned.left().getValue()));
+							return;
+						}
+						sql.prepared("SELECT pseudo, action, moderator_name, created FROM " + S + "practice_pseudo_moderation " +
+								"ORDER BY created DESC LIMIT 20", new JsonArray(), SqlResult.validResultHandler(log -> {
+							if (log.isLeft()) {
+								handler.handle(new Either.Left<>(log.left().getValue()));
+								return;
+							}
+							final JsonArray rows = pseudos.right().getValue();
+							handler.handle(new Either.Right<>(new JsonObject()
+									.put("pseudos", rows)
+									.put("total", rows.isEmpty() ? 0 : rows.getJsonObject(0).getLong("total", 0L))
+									.put("banned", banned.right().getValue())
+									.put("log", log.right().getValue())));
+						}));
+					}));
+				}));
+	}
+
+	/**
+	 * Retire un pseudo (son auteur redevient anonyme et en est prévenu), et l'interdit si {@code ban}. Rend
+	 * l'erreur {@code not.found} si personne ne le porte.
+	 */
+	public void removePseudo(final String pseudo, final boolean ban, final String moderatorId, final String moderatorName,
+							 final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("SELECT pseudo FROM " + S + "practice_profile WHERE lower(pseudo) = lower(?)",
+				new JsonArray().add(pseudo), SqlResult.validUniqueResultHandler(found -> {
+					if (found.isLeft() || found.right().getValue().getString("pseudo") == null) {
+						handler.handle(new Either.Left<>("not.found"));
+						return;
+					}
+					final String exact = found.right().getValue().getString("pseudo");
+					final org.entcore.common.sql.SqlStatementsBuilder s = new org.entcore.common.sql.SqlStatementsBuilder();
+					s.prepared("INSERT INTO " + S + "practice_pseudo_moderation (user_id, pseudo, action, moderator_id, moderator_name) " +
+									"SELECT user_id, pseudo, ?, ?, ? FROM " + S + "practice_profile WHERE pseudo = ?",
+							new JsonArray().add(ban ? "ban" : "remove").add(moderatorId).add(moderatorName).add(exact));
+					if (ban) {
+						s.prepared("INSERT INTO " + S + "practice_banned_pseudo (reduced, pseudo, banned_by, banned_by_name) " +
+										"VALUES (?, ?, ?, ?) ON CONFLICT (reduced) DO NOTHING",
+								new JsonArray().add(fr.openent.exercizer.practice.Pseudonyms.reduce(exact)).add(exact)
+										.add(moderatorId).add(moderatorName));
+					}
+					s.prepared("DELETE FROM " + S + "practice_profile WHERE pseudo = ?", new JsonArray().add(exact));
+					sql.transaction(s.build(), SqlResult.validRowsResultHandler(done -> handler.handle(done.isLeft()
+							? new Either.Left<>(done.left().getValue())
+							: new Either.Right<>(new JsonObject().put("pseudo", exact).put("banned", ban)))));
+				}));
+	}
+
+	/** Lève l'interdiction d'un pseudo : il pourra de nouveau être choisi. */
+	public void unbanPseudo(final String pseudo, final String moderatorId, final String moderatorName,
+							final Handler<Either<String, JsonObject>> handler) {
+		final org.entcore.common.sql.SqlStatementsBuilder s = new org.entcore.common.sql.SqlStatementsBuilder();
+		final String reduced = fr.openent.exercizer.practice.Pseudonyms.reduce(pseudo);
+		s.prepared("INSERT INTO " + S + "practice_pseudo_moderation (user_id, pseudo, action, moderator_id, moderator_name, seen) " +
+						"SELECT '', pseudo, 'unban', ?, ?, true FROM " + S + "practice_banned_pseudo WHERE reduced = ?",
+				new JsonArray().add(moderatorId).add(moderatorName).add(reduced));
+		s.prepared("DELETE FROM " + S + "practice_banned_pseudo WHERE reduced = ?", new JsonArray().add(reduced));
+		sql.transaction(s.build(), SqlResult.validRowsResultHandler(handler));
 	}
 
 	/**

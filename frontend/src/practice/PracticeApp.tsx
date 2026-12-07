@@ -248,6 +248,14 @@ function PseudoForm() {
         void save(shown);
       }}
     >
+      {profile.data?.removed && !message && (
+        <p role="status" className="ps-pseudo__error" data-testid="practice-pseudo-removed">
+          {t('exercizer.practice.pseudo.moderated', {
+            defaultValue:
+              "Votre pseudo a été retiré par la modération : vous paraissez « Anonyme » dans les classements. Vous pouvez en choisir un autre, qui respecte les règles ci-dessous.",
+          })}
+        </p>
+      )}
       <label htmlFor="ps-pseudo-input">
         {t('exercizer.practice.pseudo.label', { defaultValue: 'Mon pseudo dans les classements' })}
       </label>

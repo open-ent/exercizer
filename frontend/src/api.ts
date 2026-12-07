@@ -1352,3 +1352,28 @@ export const setUiPreference = async (preference: UiPreference): Promise<void> =
     body: JSON.stringify(preference),
   }).catch(() => undefined);
 };
+
+// ── Modération des pseudos du site public (sql/055, modérateurs du catalogue) ──
+
+export interface PseudoModerationRow {
+  pseudo: string;
+  modified: string;
+  /** Nombre d'exercices où ce pseudo est classé. */
+  exercises: number;
+}
+
+export interface PseudoModeration {
+  pseudos: PseudoModerationRow[];
+  total: number;
+  banned: Array<{ pseudo: string; banned_by_name: string | null; created: string }>;
+  log: Array<{ pseudo: string; action: 'remove' | 'ban' | 'unban'; moderator_name: string | null; created: string }>;
+}
+
+export const getPseudoModeration = (q: string, offset = 0) =>
+  get<PseudoModeration>(`/exercizer/catalog/pseudos?q=${encodeURIComponent(q)}&offset=${offset}`);
+
+/** Retire un pseudo (son auteur redevient « Anonyme ») ; `ban` : l'interdit aussi. */
+export const removePseudo = (pseudo: string, ban: boolean) =>
+  send<{ pseudo: string; banned: boolean }>('POST', '/exercizer/catalog/pseudos/remove', { pseudo, ban });
+
+export const unbanPseudo = (pseudo: string) => sendVoid('POST', '/exercizer/catalog/pseudos/unban', { pseudo });

@@ -172,7 +172,10 @@ export const getRanks = () =>
   );
 
 export const getProfile = () =>
-  fetch(`${BASE}/profile`, { credentials: 'same-origin' }).then((r) => json<{ pseudo: string | null }>(r));
+  fetch(`${BASE}/profile`, { credentials: 'same-origin' }).then((r) =>
+    // `removed` : la modération a retiré un pseudo à l'usager depuis sa dernière visite (sql/055).
+    json<{ pseudo: string | null; removed?: boolean }>(r),
+  );
 
 /** Erreur de pseudo : `code` est la clé i18n renvoyée par le serveur (longueur, forme, mot refusé, pris). */
 export class PseudoError extends Error {

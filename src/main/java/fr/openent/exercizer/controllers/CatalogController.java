@@ -317,6 +317,53 @@ public class CatalogController extends ControllerHelper {
 		}));
 	}
 
+	// ── Modération des pseudos du site public (sql/055) ─────────────────────────
+
+	@Get("/catalog/pseudos")
+	@ApiDoc("Pseudonyms of the public site leaderboards, for moderation: q, offset. Returns {pseudos, total, banned, "
+			+ "log}; never the identity of their authors (catalog moderator).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void pseudos(final HttpServerRequest request) {
+		withAction(request, MANAGE_ACTION, user -> {
+			final Integer offset = intParam(request.params().get("offset"));
+			practiceService.moderation(request.params().get("q"), offset == null ? 0 : offset, defaultResponseHandler(request));
+		});
+	}
+
+	@Post("/catalog/pseudos/remove")
+	@ApiDoc("Removes a pseudonym (its author becomes anonymous and is told so); bans it too when ban=true: "
+			+ "{pseudo, ban} (catalog moderator).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void removePseudo(final HttpServerRequest request) {
+		withAction(request, MANAGE_ACTION, user -> RequestUtils.bodyToJson(request, body -> {
+			final String pseudo = body.getValue("pseudo") instanceof String ? body.getString("pseudo").trim() : "";
+			if (pseudo.isEmpty() || pseudo.length() > 20) {
+				badRequest(request, "exercizer.catalog.pseudos.missing");
+				return;
+			}
+			practiceService.removePseudo(pseudo, Boolean.TRUE.equals(body.getValue("ban")), user.getUserId(),
+					user.getUsername(), event -> {
+						if (event.isRight()) renderJson(request, event.right().getValue());
+						else if ("not.found".equals(event.left().getValue())) notFound(request);
+						else renderError(request);
+					});
+		}));
+	}
+
+	@Post("/catalog/pseudos/unban")
+	@ApiDoc("Lifts the ban on a pseudonym: {pseudo} (catalog moderator).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void unbanPseudo(final HttpServerRequest request) {
+		withAction(request, MANAGE_ACTION, user -> RequestUtils.bodyToJson(request, body -> {
+			final String pseudo = body.getValue("pseudo") instanceof String ? body.getString("pseudo").trim() : "";
+			if (pseudo.isEmpty()) {
+				badRequest(request, "exercizer.catalog.pseudos.missing");
+				return;
+			}
+			practiceService.unbanPseudo(pseudo, user.getUserId(), user.getUsername(), defaultResponseHandler(request));
+		}));
+	}
+
 	@Get("/subject/:id/classification")
 	@ApiDoc("Gets the levels and disciplines of one of the user's subjects.")
 	@ResourceFilter(OwnerOnly.class)

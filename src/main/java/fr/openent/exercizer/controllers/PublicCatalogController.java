@@ -149,7 +149,9 @@ public class PublicCatalogController extends ControllerHelper {
 					renderError(request);
 					return;
 				}
-				renderJson(request, new JsonObject().put("pseudo", event.right().getValue().getString("pseudo")));
+				final JsonObject row = event.right().getValue();
+				renderJson(request, new JsonObject().put("pseudo", row.getString("pseudo"))
+						.put("removed", Boolean.TRUE.equals(row.getValue("removed"))));
 			});
 		});
 	}
@@ -172,8 +174,12 @@ public class PublicCatalogController extends ControllerHelper {
 				final String pseudo = Pseudonyms.clean(body.getValue("pseudo") instanceof String ? body.getString("pseudo") : "");
 				if (pseudo.isEmpty()) {
 					practiceService.deletePseudo(user.getUserId(), event -> {
-						if (event.isLeft()) renderError(request);
-						else renderJson(request, new JsonObject().putNull("pseudo"));
+						if (event.isLeft()) {
+							renderError(request);
+							return;
+						}
+						practiceService.moderationSeen(user.getUserId());
+						renderJson(request, new JsonObject().putNull("pseudo"));
 					});
 					return;
 				}
@@ -182,14 +188,22 @@ public class PublicCatalogController extends ControllerHelper {
 					badRequest(request, problem);
 					return;
 				}
+				// Un pseudo interdit par la modération (sql/055) ne se reprend pas, même par un autre.
+				practiceService.isBanned(pseudo, banned -> {
+					if (banned) {
+						badRequest(request, "exercizer.practice.pseudo.refused");
+						return;
+					}
 				practiceService.savePseudo(user.getUserId(), pseudo, event -> {
 					if (event.isRight()) {
+						practiceService.moderationSeen(user.getUserId());
 						renderJson(request, new JsonObject().put("pseudo", pseudo));
 					} else if ("exercizer.practice.pseudo.taken".equals(event.left().getValue())) {
 						renderJson(request, new JsonObject().put("error", "exercizer.practice.pseudo.taken"), 409);
 					} else {
 						renderError(request);
 					}
+				});
 				});
 			});
 		});

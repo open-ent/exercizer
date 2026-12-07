@@ -70,6 +70,7 @@ import { AlignmentPicker, useContextLevels, useProgrammes } from '../features/Al
 import { CatalogTree } from '../features/CatalogTree';
 import { CreateSequenceDialog, ObjectiveHits } from '../features/CatalogProgrammeActions';
 import { ModerationButton, UsageLine, UsagePanel } from '../features/CatalogQuality';
+import { PseudoModerationButton } from '../features/PseudoModeration';
 import { mediaLabels, playableHtml } from '../media';
 import { WORKFLOW } from '../rights';
 import {
@@ -361,6 +362,7 @@ export function Catalog() {
           {t('exercizer.catalog.title')}
         </Heading>
         {isModerator && <ModerationButton />}
+        {isModerator && <PseudoModerationButton />}
       </div>
       <p className="text-muted mb-16">{t('exercizer.catalog.intro')}</p>
 
