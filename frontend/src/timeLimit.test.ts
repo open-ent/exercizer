@@ -52,8 +52,13 @@ describe('temps limité', () => {
     expect(urgency(300, 600)).toBe('normal');
     expect(urgency(150, 600)).toBe('warning');
     expect(urgency(60, 600)).toBe('danger');
-    expect(urgency(50, 60)).toBe('warning');
+    expect(urgency(50, 60)).toBe('normal');
+    expect(urgency(30, 60)).toBe('warning');
     expect(urgency(10, 60)).toBe('danger');
+    // Un chrono court ne commence pas en alerte.
+    expect(urgency(30, 30)).toBe('normal');
+    expect(urgency(15, 30)).toBe('warning');
+    expect(urgency(7, 30)).toBe('danger');
   });
 
   it('n’annonce que les seuils', () => {

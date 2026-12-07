@@ -56,12 +56,13 @@ export function formatDuration(seconds: number, units: { min: string; s: string 
 }
 
 /**
- * L'alerte du chrono : `danger` dans les dix dernières secondes ou le dernier dixième du temps,
- * `warning` dans la dernière minute ou le dernier quart, sinon `normal`.
+ * L'alerte du chrono : `warning` dans le dernier quart du temps (au plus tôt la dernière minute
+ * d'un long chrono), `danger` dans le dernier dixième (au plus tôt les dix dernières secondes).
+ * Un chrono court ne commence donc pas en alerte : 30 s passent à l'orange à 7 s.
  */
 export function urgency(remaining: number, total: number): 'normal' | 'warning' | 'danger' {
-  if (remaining <= Math.max(10, total * 0.1)) return 'danger';
-  if (remaining <= Math.max(60, total * 0.25)) return 'warning';
+  if (remaining <= Math.min(Math.max(10, total * 0.1), total * 0.25)) return 'danger';
+  if (remaining <= Math.max(Math.min(60, total * 0.5), total * 0.25)) return 'warning';
   return 'normal';
 }
 

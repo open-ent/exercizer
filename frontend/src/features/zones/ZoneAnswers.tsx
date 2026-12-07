@@ -42,13 +42,23 @@ function ZoneControl({
   label,
   onChange,
   readOnly,
+  fill = false,
 }: FieldProps & {
   zone: GrainZone;
   index: number;
   /** Les propositions de cette zone, déjà mélangées (mode `list`). */
   listOptions: string[];
   label: string;
+  /**
+   * Sur une image, le champ occupe exactement son bloc : sinon une liste prend la largeur de sa
+   * plus longue proposition et déborde de l'image, coupée par son bord (une carte de France dont
+   * les cases de droite proposent « Provence-Alpes-Côte d'Azur »).
+   */
+  fill?: boolean;
 }) {
+  const sizing = fill
+    ? { className: 'd-block w-100', style: { minWidth: 0, textOverflow: 'ellipsis' } }
+    : { className: 'd-inline-block w-auto', style: { minWidth: 120 } };
   const type = answersTypeOf(data);
   const set = (answer: string) => onChange(answerZone(data, index, answer));
 
@@ -56,8 +66,8 @@ function ZoneControl({
     return (
       <input
         type="text"
-        className="form-control form-control-sm d-inline-block w-auto"
-        style={{ minWidth: 120 }}
+        className={`form-control form-control-sm ${sizing.className}`}
+        style={sizing.style}
         maxLength={ZONE_MAX_LENGTH}
         aria-label={label}
         value={zone.answer ?? ''}
@@ -78,8 +88,9 @@ function ZoneControl({
 
   return (
     <select
-      className="form-select form-select-sm d-inline-block w-auto"
-      style={{ minWidth: 120 }}
+      className={`form-select form-select-sm ${sizing.className}`}
+      style={sizing.style}
+      title={zone.answer || undefined}
       aria-label={label}
       value={zone.answer ?? ''}
       disabled={readOnly}
@@ -150,6 +161,7 @@ function ZoneTextFields({ data, onChange, readOnly }: FieldProps) {
               label={`${t('exercizer.grain.zone')} ${index + 1}`}
               onChange={onChange}
               readOnly={readOnly}
+              fill
             />
           </div>
         ))
