@@ -227,12 +227,19 @@ public class PracticeServiceSqlImpl {
 								handler.handle(new Either.Left<>(log.left().getValue()));
 								return;
 							}
-							final JsonArray rows = pseudos.right().getValue();
-							handler.handle(new Either.Right<>(new JsonObject()
-									.put("pseudos", rows)
-									.put("total", rows.isEmpty() ? 0 : rows.getJsonObject(0).getLong("total", 0L))
-									.put("banned", banned.right().getValue())
-									.put("log", log.right().getValue())));
+							reports(reports -> {
+								if (reports.isLeft()) {
+									handler.handle(new Either.Left<>(reports.left().getValue()));
+									return;
+								}
+								final JsonArray rows = pseudos.right().getValue();
+								handler.handle(new Either.Right<>(new JsonObject()
+										.put("pseudos", rows)
+										.put("total", rows.isEmpty() ? 0 : rows.getJsonObject(0).getLong("total", 0L))
+										.put("banned", banned.right().getValue())
+										.put("log", log.right().getValue())
+										.put("reports", reports.right().getValue())));
+							});
 						}));
 					}));
 				}));
@@ -262,10 +269,84 @@ public class PracticeServiceSqlImpl {
 										.add(moderatorId).add(moderatorName));
 					}
 					s.prepared("DELETE FROM " + S + "practice_profile WHERE pseudo = ?", new JsonArray().add(exact));
+					s.prepared("UPDATE " + S + "practice_pseudo_report SET handled = true WHERE lower(pseudo) = lower(?) AND NOT handled",
+							new JsonArray().add(exact));
 					sql.transaction(s.build(), SqlResult.validRowsResultHandler(done -> handler.handle(done.isLeft()
 							? new Either.Left<>(done.left().getValue())
 							: new Either.Right<>(new JsonObject().put("pseudo", exact).put("banned", ban)))));
 				}));
+	}
+
+	// ── Signalements (sql/056) ──────────────────────────────────────────────────────
+
+	/** Signalements ouverts par jour et par usager, au plus. */
+	public static final int REPORTS_PER_DAY = 20;
+
+	/**
+	 * Les pseudos signalés, encore portés : nombre de signalements, par motif, date du dernier. Jamais
+	 * l'auteur d'un signalement.
+	 */
+	public void reports(final Handler<Either<String, JsonArray>> handler) {
+		sql.prepared("SELECT p.pseudo, COUNT(*) AS count, MAX(r.created) AS last, " +
+						"COUNT(*) FILTER (WHERE r.reason = 'rude') AS rude, " +
+						"COUNT(*) FILTER (WHERE r.reason = 'identity') AS identity, " +
+						"COUNT(*) FILTER (WHERE r.reason = 'impersonation') AS impersonation, " +
+						"COUNT(*) FILTER (WHERE r.reason = 'other') AS other " +
+						"FROM " + S + "practice_pseudo_report AS r JOIN " + S + "practice_profile AS p ON lower(p.pseudo) = lower(r.pseudo) " +
+						"WHERE NOT r.handled GROUP BY p.pseudo ORDER BY count DESC, last DESC LIMIT 200",
+				new JsonArray(), SqlResult.validResultHandler(handler));
+	}
+
+	/** Nombre de pseudos signalés à traiter (le bouton des modérateurs). */
+	public void reportsCount(final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("SELECT COUNT(DISTINCT lower(p.pseudo)) AS count FROM " + S + "practice_pseudo_report AS r JOIN " + S +
+						"practice_profile AS p ON lower(p.pseudo) = lower(r.pseudo) WHERE NOT r.handled",
+				new JsonArray(), SqlResult.validUniqueResultHandler(handler));
+	}
+
+	/**
+	 * Signale un pseudo. Erreurs : {@code not.found} (personne ne le porte), {@code own} (le sien),
+	 * {@code too.many} (plus de {@link #REPORTS_PER_DAY} en 24 h). Un second signalement du même pseudo
+	 * par le même usager, encore ouvert, ne compte pas deux fois ({@code already: true}).
+	 */
+	public void report(final String reporterId, final String pseudo, final String reason,
+					   final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("SELECT p.user_id, " +
+						"(SELECT COUNT(*) FROM " + S + "practice_pseudo_report WHERE reporter_id = ? AND created > NOW() - INTERVAL '1 day') AS today " +
+						"FROM (SELECT ?::varchar AS q) AS x LEFT JOIN " + S + "practice_profile AS p ON lower(p.pseudo) = lower(x.q)",
+				new JsonArray().add(reporterId).add(pseudo), SqlResult.validUniqueResultHandler(found -> {
+					if (found.isLeft()) {
+						handler.handle(new Either.Left<>(found.left().getValue()));
+						return;
+					}
+					final JsonObject row = found.right().getValue();
+					if (row.getString("user_id") == null) {
+						handler.handle(new Either.Left<>("not.found"));
+					} else if (reporterId.equals(row.getString("user_id"))) {
+						handler.handle(new Either.Left<>("own"));
+					} else if (row.getLong("today", 0L) >= REPORTS_PER_DAY) {
+						handler.handle(new Either.Left<>("too.many"));
+					} else {
+						sql.prepared("INSERT INTO " + S + "practice_pseudo_report (pseudo, reporter_id, reason) VALUES (?, ?, ?) " +
+										"ON CONFLICT (reporter_id, lower(pseudo)) WHERE NOT handled DO NOTHING RETURNING id",
+								new JsonArray().add(pseudo).add(reporterId).add(reason), SqlResult.validResultHandler(inserted ->
+										handler.handle(inserted.isLeft()
+												? new Either.Left<>(inserted.left().getValue())
+												: new Either.Right<>(new JsonObject().put("already", inserted.right().getValue().isEmpty())))));
+					}
+				}));
+	}
+
+	/** Ignore les signalements d'un pseudo (il reste) ; journalisé. */
+	public void dismissReports(final String pseudo, final String moderatorId, final String moderatorName,
+							   final Handler<Either<String, JsonObject>> handler) {
+		final org.entcore.common.sql.SqlStatementsBuilder s = new org.entcore.common.sql.SqlStatementsBuilder();
+		s.prepared("INSERT INTO " + S + "practice_pseudo_moderation (user_id, pseudo, action, moderator_id, moderator_name, seen) " +
+						"SELECT '', pseudo, 'dismiss', ?, ?, true FROM " + S + "practice_profile WHERE lower(pseudo) = lower(?)",
+				new JsonArray().add(moderatorId).add(moderatorName).add(pseudo));
+		s.prepared("UPDATE " + S + "practice_pseudo_report SET handled = true WHERE lower(pseudo) = lower(?) AND NOT handled",
+				new JsonArray().add(pseudo));
+		sql.transaction(s.build(), SqlResult.validRowsResultHandler(handler));
 	}
 
 	/** Lève l'interdiction d'un pseudo : il pourra de nouveau être choisi. */

@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import illuExercizer from '@images/emptyscreen/illu-exercizer.svg';
-import { getPseudoModeration, removePseudo, unbanPseudo } from '../api';
+import { dismissPseudoReports, getPseudoModeration, getPseudoReportsCount, removePseudo, unbanPseudo } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 /**
@@ -19,10 +19,22 @@ import { ConfirmModal } from '../components/ConfirmModal';
 export function PseudoModerationButton() {
   const { t } = useTranslation(['exercizer', 'common']);
   const [open, setOpen] = useState(false);
+  const reports = useQuery({
+    queryKey: ['exercizer', 'catalog', 'pseudos', 'reports'],
+    queryFn: getPseudoReportsCount,
+  });
+  const count = reports.data ?? 0;
   return (
     <>
-      <Button color="tertiary" variant="outline" onClick={() => setOpen(true)} data-testid="pseudo-moderation-open">
-        {t('exercizer.catalog.pseudos.open', { defaultValue: 'Pseudos du site public' })}
+      <Button
+        color={count > 0 ? 'primary' : 'tertiary'}
+        variant="outline"
+        onClick={() => setOpen(true)}
+        data-testid="pseudo-moderation-open"
+      >
+        {count > 0
+          ? t('exercizer.catalog.pseudos.open.reported', { defaultValue: 'Pseudos du site public ([[count]] signalé(s))', count })
+          : t('exercizer.catalog.pseudos.open', { defaultValue: 'Pseudos du site public' })}
       </Button>
       {open && <PseudoModerationDialog onClose={() => setOpen(false)} />}
     </>
@@ -56,6 +68,19 @@ function PseudoModerationDialog({ onClose }: { onClose: () => void }) {
       refresh();
     },
   });
+  const dismiss = useMutation({
+    mutationFn: dismissPseudoReports,
+    onSuccess: (_, pseudo) => {
+      setDone(t('exercizer.catalog.pseudos.done.dismiss', { defaultValue: 'Signalements de « [[pseudo]] » ignorés.', pseudo }));
+      refresh();
+    },
+  });
+  const reasonLabels = {
+    rude: t('exercizer.catalog.pseudos.reason.rude', { defaultValue: 'grossier' }),
+    identity: t('exercizer.catalog.pseudos.reason.identity', { defaultValue: 'information personnelle' }),
+    impersonation: t('exercizer.catalog.pseudos.reason.impersonation', { defaultValue: 'usurpation' }),
+    other: t('exercizer.catalog.pseudos.reason.other', { defaultValue: 'autre' }),
+  } as const;
   const unban = useMutation({
     mutationFn: unbanPseudo,
     onSuccess: (_, pseudo) => {
@@ -68,6 +93,7 @@ function PseudoModerationDialog({ onClose }: { onClose: () => void }) {
     remove: t('exercizer.catalog.pseudos.action.remove', { defaultValue: 'retiré' }),
     ban: t('exercizer.catalog.pseudos.action.ban', { defaultValue: 'retiré et interdit' }),
     unban: t('exercizer.catalog.pseudos.action.unban', { defaultValue: 'interdiction levée' }),
+    dismiss: t('exercizer.catalog.pseudos.action.dismiss', { defaultValue: 'signalements ignorés' }),
   };
   const total = data.data?.total ?? 0;
 
@@ -98,7 +124,54 @@ function PseudoModerationDialog({ onClose }: { onClose: () => void }) {
             <span data-testid="pseudo-moderation-done">{done}</span>
           </Alert>
         )}
-        {(data.isError || remove.isError || unban.isError) && (
+        {!!data.data?.reports.length && (
+          <section className="border border-warning rounded p-12 mb-16" data-testid="pseudo-moderation-reports">
+            <h3 className="h6">{t('exercizer.catalog.pseudos.reports', { defaultValue: 'Signalements à traiter' })}</h3>
+            <ul className="list-unstyled m-0 d-flex flex-column gap-8">
+              {data.data.reports.map((report) => (
+                <li key={report.pseudo} className="d-flex flex-wrap align-items-center gap-8" data-testid="pseudo-moderation-report">
+                  <span className="flex-fill">
+                    <strong>{report.pseudo}</strong>
+                    <span className="d-block small text-muted">
+                      {t('exercizer.catalog.pseudos.reported', {
+                        defaultValue: '[[count]] signalement(s), le dernier le [[date]] : [[reasons]]',
+                        count: Number(report.count),
+                        date: date(report.last),
+                        reasons: (['rude', 'identity', 'impersonation', 'other'] as const)
+                          .filter((reason) => Number(report[reason]) > 0)
+                          .map((reason) => `${reasonLabels[reason]} (${report[reason]})`)
+                          .join(', '),
+                      })}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    color="tertiary"
+                    variant="outline"
+                    disabled={dismiss.isPending}
+                    aria-label={t('exercizer.catalog.pseudos.dismissOne', { defaultValue: 'Ignorer les signalements de « [[pseudo]] »', pseudo: report.pseudo })}
+                    onClick={() => dismiss.mutate(report.pseudo)}
+                  >
+                    {t('exercizer.catalog.pseudos.dismiss', { defaultValue: 'Ignorer' })}
+                  </Button>
+                  <Button
+                    size="sm"
+                    color="danger"
+                    variant="outline"
+                    aria-label={t('exercizer.catalog.pseudos.removeOne', { defaultValue: 'Retirer « [[pseudo]] »', pseudo: report.pseudo })}
+                    onClick={() => {
+                      setBan(false);
+                      setConfirming(report.pseudo);
+                    }}
+                  >
+                    {t('exercizer.catalog.pseudos.remove', { defaultValue: 'Retirer' })}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {(data.isError || remove.isError || unban.isError || dismiss.isError) && (
           <Alert type="danger" className="mb-16">
             {t('exercizer.error')}
           </Alert>

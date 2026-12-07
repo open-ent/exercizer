@@ -198,3 +198,21 @@ export async function saveProfile(pseudo: string): Promise<{ pseudo: string | nu
   }
   return json<{ pseudo: string | null }>(response);
 }
+
+/** Motif d'un signalement de pseudo (sql/056). */
+export type ReportReason = 'rude' | 'identity' | 'impersonation' | 'other';
+
+/** Signale un pseudo vu au classement ; erreur : la clé i18n renvoyée par le serveur. */
+export async function reportPseudo(pseudo: string, reason: ReportReason): Promise<{ already: boolean }> {
+  const response = await fetch(`${BASE}/report`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...xsrf() },
+    body: JSON.stringify({ pseudo, reason }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new PseudoError(body.error ?? 'exercizer.practice.report.error');
+  }
+  return (await response.json()) as { already: boolean };
+}

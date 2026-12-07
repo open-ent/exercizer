@@ -1366,8 +1366,25 @@ export interface PseudoModeration {
   pseudos: PseudoModerationRow[];
   total: number;
   banned: Array<{ pseudo: string; banned_by_name: string | null; created: string }>;
-  log: Array<{ pseudo: string; action: 'remove' | 'ban' | 'unban'; moderator_name: string | null; created: string }>;
+  log: Array<{ pseudo: string; action: 'remove' | 'ban' | 'unban' | 'dismiss'; moderator_name: string | null; created: string }>;
+  /** Pseudos signalés depuis les classements (sql/056) : nombre, par motif ; jamais l'auteur du signalement. */
+  reports: Array<{
+    pseudo: string;
+    count: number;
+    last: string;
+    rude: number;
+    identity: number;
+    impersonation: number;
+    other: number;
+  }>;
 }
+
+/** Nombre de pseudos signalés à traiter. */
+export const getPseudoReportsCount = () =>
+  get<{ count: number }>('/exercizer/catalog/pseudos/reports').then((body) => Number(body?.count ?? 0));
+
+/** Ignore les signalements d'un pseudo, qui reste. */
+export const dismissPseudoReports = (pseudo: string) => sendVoid('POST', '/exercizer/catalog/pseudos/dismiss', { pseudo });
 
 export const getPseudoModeration = (q: string, offset = 0) =>
   get<PseudoModeration>(`/exercizer/catalog/pseudos?q=${encodeURIComponent(q)}&offset=${offset}`);

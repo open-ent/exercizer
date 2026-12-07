@@ -209,6 +209,47 @@ public class PublicCatalogController extends ControllerHelper {
 		});
 	}
 
+	/** Motifs d'un signalement de pseudo (sql/056). */
+	static final java.util.List<String> REPORT_REASONS = java.util.Arrays.asList("rude", "identity", "impersonation", "other");
+
+	@Post("/practice/report")
+	@ApiDoc("Reports a pseudonym seen on a leaderboard: {pseudo, reason: rude|identity|impersonation|other}. "
+			+ "404 unknown, 400 own pseudonym or bad reason, 429 too many today; {already} when reported before.")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void reportPseudo(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null) {
+				unauthorized(request);
+				return;
+			}
+			RequestUtils.bodyToJson(request, body -> {
+				final String pseudo = body.getValue("pseudo") instanceof String ? body.getString("pseudo").trim() : "";
+				final String reason = body.getValue("reason") instanceof String ? body.getString("reason") : "";
+				if (pseudo.isEmpty() || pseudo.length() > Pseudonyms.MAX || !REPORT_REASONS.contains(reason)) {
+					badRequest(request, "exercizer.practice.report.invalid");
+					return;
+				}
+				practiceService.report(user.getUserId(), pseudo, reason, event -> {
+					if (event.isRight()) {
+						renderJson(request, event.right().getValue());
+					} else if ("not.found".equals(event.left().getValue())) {
+						notFound(request);
+					} else if ("own".equals(event.left().getValue())) {
+						badRequest(request, "exercizer.practice.report.own");
+					} else if ("too.many".equals(event.left().getValue())) {
+						renderJson(request, new JsonObject().put("error", "exercizer.practice.report.too.many"), 429);
+					} else {
+						renderError(request);
+					}
+				});
+			});
+		});
+	}
+
 	// ── Routes publiques ────────────────────────────────────────────────────────
 
 	@Post("/practice/subject/:id/start")

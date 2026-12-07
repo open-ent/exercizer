@@ -21,6 +21,8 @@ import {
   getProfile,
   getRanks,
   PseudoError,
+  ReportReason,
+  reportPseudo,
   saveProfile,
   startAttempt,
   getPublicSubject,
@@ -133,6 +135,8 @@ export function Leaderboard({ subjectId }: { subjectId: number }) {
   const user = useConnectedUser();
   const board = useQuery({ queryKey: ['practice', 'leaderboard', subjectId], queryFn: () => getLeaderboard(subjectId) });
   const profile = useProfile(!!user.data);
+  const [reporting, setReporting] = useState<string | null>(null);
+  const [reported, setReported] = useState<Record<string, true>>({});
   if (!board.data) return null;
   const rows = board.data;
   const anonymous = t('exercizer.practice.leaderboard.anonymous', { defaultValue: 'Anonyme' });
@@ -161,6 +165,13 @@ export function Leaderboard({ subjectId }: { subjectId: number }) {
                 <th scope="col">{t('exercizer.practice.leaderboard.player', { defaultValue: 'Joueur' })}</th>
                 <th scope="col">{t('exercizer.practice.results.score', { defaultValue: 'Score' })}</th>
                 <th scope="col">{t('exercizer.practice.results.time', { defaultValue: 'Temps' })}</th>
+                {user.data && (
+                  <th scope="col">
+                    <span className="ps-visually-hidden">
+                      {t('exercizer.practice.report', { defaultValue: 'Signaler' })}
+                    </span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -179,11 +190,44 @@ export function Leaderboard({ subjectId }: { subjectId: number }) {
                     {formatScore(row.score)} / {formatScore(row.max_score)}
                   </td>
                   <td>{row.duration_seconds !== null ? formatClock(row.duration_seconds) : '—'}</td>
+                  {user.data && (
+                    <td className="ps-board__report">
+                      {row.pseudo && !row.me &&
+                        (reported[row.pseudo] ? (
+                          <span className="ps-board__reported">
+                            {t('exercizer.practice.report.done.short', { defaultValue: 'Signalé' })}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="ps-board__report-btn"
+                            aria-label={t('exercizer.practice.report.one', {
+                              defaultValue: 'Signaler le pseudo « [[pseudo]] »',
+                              pseudo: row.pseudo,
+                            })}
+                            aria-expanded={reporting === row.pseudo}
+                            onClick={() => setReporting(row.pseudo)}
+                          >
+                            {t('exercizer.practice.report', { defaultValue: 'Signaler' })}
+                          </button>
+                        ))}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </>
+      )}
+      {reporting && (
+        <ReportForm
+          pseudo={reporting}
+          onCancel={() => setReporting(null)}
+          onDone={() => {
+            setReported({ ...reported, [reporting]: true });
+            setReporting(null);
+          }}
+        />
       )}
       {user.data && profile.data && !profile.data.pseudo && (
         <p className="ps-board__hint" data-testid="practice-leaderboard-pseudo-hint">
@@ -198,6 +242,90 @@ export function Leaderboard({ subjectId }: { subjectId: number }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Signaler un pseudo : le motif, puis un remerciement. Le signalé n'en sait rien ; la modération tranche. */
+function ReportForm({ pseudo, onCancel, onDone }: { pseudo: string; onCancel: () => void; onDone: () => void }) {
+  const { t } = useTranslation(['exercizer', 'common']);
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [thanks, setThanks] = useState(false);
+  const reasons: Array<[ReportReason, string]> = [
+    ['rude', t('exercizer.practice.report.rude', { defaultValue: 'Grossier, insultant ou choquant' })],
+    ['identity', t('exercizer.practice.report.identity', { defaultValue: "C'est un vrai nom ou une information personnelle" })],
+    ['impersonation', t('exercizer.practice.report.impersonation', { defaultValue: "Se fait passer pour quelqu'un" })],
+    ['other', t('exercizer.practice.report.other', { defaultValue: 'Autre raison' })],
+  ];
+  if (thanks) {
+    return (
+      <div className="ps-report" role="status" data-testid="practice-report-thanks">
+        <p>
+          {t('exercizer.practice.report.thanks', {
+            defaultValue: 'Merci : « [[pseudo]] » sera examiné par la modération.',
+            pseudo,
+          })}
+        </p>
+        <button type="button" className="ps-btn ps-btn--soft" onClick={onDone}>
+          {t('exercizer.close', { defaultValue: 'Fermer' })}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="ps-report"
+      data-testid="practice-report"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!reason) return;
+        setSending(true);
+        setError(null);
+        try {
+          await reportPseudo(pseudo, reason);
+          setThanks(true);
+        } catch (err) {
+          setError(
+            t(err instanceof PseudoError ? err.code : 'exercizer.practice.report.error', {
+              defaultValue: "Le signalement n'a pas pu être envoyé.",
+            }),
+          );
+        } finally {
+          setSending(false);
+        }
+      }}
+    >
+      <fieldset>
+        <legend>
+          {t('exercizer.practice.report.title', { defaultValue: 'Signaler le pseudo « [[pseudo]] »', pseudo })}
+        </legend>
+        {reasons.map(([value, label]) => (
+          <label key={value} className="ps-report__reason">
+            <input type="radio" name="ps-report-reason" value={value} checked={reason === value} onChange={() => setReason(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <p className="ps-report__help">
+        {t('exercizer.practice.report.help', {
+          defaultValue: "La modération examinera ce pseudo et pourra le retirer. La personne qui l'a choisi ne saura pas qui l'a signalé.",
+        })}
+      </p>
+      {error && (
+        <p role="alert" className="ps-pseudo__error">
+          {error}
+        </p>
+      )}
+      <div className="ps-pseudo__row">
+        <button type="submit" className="ps-btn ps-btn--primary" disabled={!reason || sending}>
+          {t('exercizer.practice.report.send', { defaultValue: 'Envoyer le signalement' })}
+        </button>
+        <button type="button" className="ps-btn ps-btn--soft" onClick={onCancel}>
+          {t('exercizer.cancel', { defaultValue: 'Annuler' })}
+        </button>
+      </div>
+    </form>
   );
 }
 

@@ -1417,6 +1417,57 @@
   font-style: italic;
 }
 
+.ps-site .ps-board__report {
+  text-align: right;
+  white-space: nowrap;
+}
+.ps-site .ps-board__report-btn {
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--ps-muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ps-site .ps-board__report-btn:hover,
+.ps-site .ps-board__report-btn:focus-visible {
+  color: #b3261e;
+}
+.ps-site .ps-board__reported {
+  color: var(--ps-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+.ps-site .ps-report {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--ps-paper);
+  border: 1px solid var(--ps-line);
+}
+.ps-site .ps-report fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.ps-site .ps-report legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.ps-site .ps-report__reason {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+.ps-site .ps-report__help {
+  margin: 8px 0 12px;
+  color: var(--ps-muted);
+  font-size: 14px;
+}
+
 /* Pseudo */
 .ps-site .ps-pseudo {
   margin-bottom: 20px;

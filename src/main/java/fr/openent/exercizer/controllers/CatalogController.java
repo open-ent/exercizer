@@ -350,6 +350,27 @@ public class CatalogController extends ControllerHelper {
 		}));
 	}
 
+	@Get("/catalog/pseudos/reports")
+	@ApiDoc("Number of reported pseudonyms awaiting moderation: {count} (catalog moderator).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void pseudoReports(final HttpServerRequest request) {
+		withAction(request, MANAGE_ACTION, user -> practiceService.reportsCount(defaultResponseHandler(request)));
+	}
+
+	@Post("/catalog/pseudos/dismiss")
+	@ApiDoc("Dismisses the reports on a pseudonym, which stays: {pseudo} (catalog moderator).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void dismissPseudoReports(final HttpServerRequest request) {
+		withAction(request, MANAGE_ACTION, user -> RequestUtils.bodyToJson(request, body -> {
+			final String pseudo = body.getValue("pseudo") instanceof String ? body.getString("pseudo").trim() : "";
+			if (pseudo.isEmpty()) {
+				badRequest(request, "exercizer.catalog.pseudos.missing");
+				return;
+			}
+			practiceService.dismissReports(pseudo, user.getUserId(), user.getUsername(), defaultResponseHandler(request));
+		}));
+	}
+
 	@Post("/catalog/pseudos/unban")
 	@ApiDoc("Lifts the ban on a pseudonym: {pseudo} (catalog moderator).")
 	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
