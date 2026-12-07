@@ -201,11 +201,15 @@ public class PracticePagesTest {
 		assertEquals(discipline, 1, discipline.split("ps-card__cover").length - 1);
 
 		final String exercise = render(PracticePages.exercise(CONFIG, "https://e", index, subjects.getJsonObject(0), new JsonArray()));
-		assertTrue(exercise, exercise.contains("\"image\":\"https://e/exercizer/public/assets/img/packs/6e-recits-de-creation.svg\""));
-		assertFalse(exercise, exercise.contains("og:image\" content=\"https://e/exercizer/public/assets/img/packs/"));
+		// Le partage et le JSON-LD prennent l'aperçu PNG (les réseaux refusent le SVG), à sa taille.
+		assertTrue(exercise, exercise.contains("\"image\":\"https://e/exercizer/public/assets/img/packs/og/6e-recits-de-creation.png\""));
+		assertTrue(exercise, exercise.contains("<meta property=\"og:image\" content=\"https://e/exercizer/public/assets/img/packs/og/6e-recits-de-creation.png\" />"));
+		assertTrue(exercise, exercise.contains("<meta property=\"og:image:width\" content=\"1200\" />"));
+		assertEquals("", Vignettes.apercu(""));
 		assertTrue(exercise, exercise.contains("class=\"ps-head__cover\""));
 		final String plain = render(PracticePages.exercise(CONFIG, "https://e", index, subjects.getJsonObject(1), new JsonArray()));
 		assertFalse(plain, plain.contains("ps-head__cover"));
+		assertFalse(plain, plain.contains("og:image:width"));
 	}
 
 	@Test

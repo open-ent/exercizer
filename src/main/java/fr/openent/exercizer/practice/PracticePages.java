@@ -341,7 +341,8 @@ public final class PracticePages {
 				.put("numberOfQuestions", count);
 		if (level != null) quiz.put("educationalLevel", level.label);
 		final String cover = entry == null ? "" : entry.cover;
-		if (!cover.isEmpty()) quiz.put("image", origin + cover);
+		final String apercu = Vignettes.apercu(cover);
+		if (!apercu.isEmpty()) quiz.put("image", origin + apercu);
 		if (discipline != null) quiz.put("about", discipline.longLabel);
 		final JsonArray alignments = subject.getJsonArray("alignments", new JsonArray());
 		if (!alignments.isEmpty()) {
@@ -370,7 +371,11 @@ public final class PracticePages {
 				.put("group", level == null ? "" : level.group)
 				.put("cover", cover)
 				.put("hasCover", !cover.isEmpty());
-		// Pas d'og:image : les aperçus de partage n'acceptent pas le SVG, l'image générique du site reste.
+		// L'aperçu PNG du pack remplace l'image générique du site au partage de l'exercice.
+		if (!apercu.isEmpty()) {
+			params.put("ogImage", origin + apercu).put("hasOgImage", true)
+					.put("ogImageWidth", 1200).put("ogImageHeight", 630).put("hasOgImageSize", true);
+		}
 		if (entry != null && !entry.notion.isEmpty()) {
 			params.put("notion", entry.notion).put("hasNotion", true)
 					.put("domain", domainOf(entry)).put("hasDomain", !entry.domain.isEmpty());

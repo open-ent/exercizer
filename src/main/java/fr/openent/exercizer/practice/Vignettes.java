@@ -45,6 +45,15 @@ public final class Vignettes {
 		return pack != null && AVAILABLE.contains(pack) ? PATH + pack + ".svg" : "";
 	}
 
+	/**
+	 * L'aperçu de partage (og:image) d'une vignette : un PNG 1200×630 rendu à côté du SVG, que Facebook,
+	 * LinkedIn, X et les messageries acceptent (pas le SVG). Vide si {@code cover} l'est.
+	 */
+	public static String apercu(final String cover) {
+		if (cover == null || !cover.startsWith(PATH) || !cover.endsWith(".svg")) return "";
+		return PATH + "og/" + cover.substring(PATH.length(), cover.length() - 4) + ".png";
+	}
+
 	private static Set<String> load() {
 		try (InputStream in = Vignettes.class.getResourceAsStream("/practice/vignettes.json")) {
 			if (in == null) return Collections.emptySet();
