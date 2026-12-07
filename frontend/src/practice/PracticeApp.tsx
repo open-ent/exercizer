@@ -1,5 +1,5 @@
 import { Alert, Badge, Heading, LoadingScreen } from '@open-ent/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,13 +17,19 @@ import {
   CheckResult,
   getAttempts,
   getConnectedUser,
+  getLeaderboard,
+  getProfile,
+  getRanks,
+  PseudoError,
+  saveProfile,
+  startAttempt,
   getPublicSubject,
   PracticeBoot,
   PracticeDetail,
   savePending,
   takePending,
 } from './api';
-import { ExerciseResults, resultsTotals, summarizeAttempts } from './results';
+import { ExerciseResults, formatRank, resultsTotals, summarizeAttempts } from './results';
 
 /**
  * Îlots React du site public d'entraînement : les pages elles-mêmes sont rendues par le serveur
@@ -112,6 +118,174 @@ export function MyResults() {
   );
 }
 
+// ── Classement d'un exercice ────────────────────────────────────────────────
+
+const useProfile = (enabled: boolean) =>
+  useQuery({ queryKey: ['practice', 'profile'], queryFn: getProfile, retry: false, enabled });
+
+/**
+ * Le classement d'un exercice : meilleur score, puis meilleur temps, une ligne par joueur. Le site est
+ * ouvert à tous et fréquenté par des mineurs : on n'y montre qu'un pseudo choisi par le joueur, ou
+ * « Anonyme ». La ligne de l'usager connecté est marquée « Vous », même hors des dix premiers.
+ */
+export function Leaderboard({ subjectId }: { subjectId: number }) {
+  const { t } = useTranslation(['exercizer', 'common']);
+  const user = useConnectedUser();
+  const board = useQuery({ queryKey: ['practice', 'leaderboard', subjectId], queryFn: () => getLeaderboard(subjectId) });
+  const profile = useProfile(!!user.data);
+  if (!board.data) return null;
+  const rows = board.data;
+  const anonymous = t('exercizer.practice.leaderboard.anonymous', { defaultValue: 'Anonyme' });
+  const mine = rows.find((row) => row.me);
+  return (
+    <section className="ps-board" data-testid="practice-leaderboard" aria-labelledby="ps-board-title">
+      <h2 id="ps-board-title">{t('exercizer.practice.leaderboard', { defaultValue: 'Classement' })}</h2>
+      {rows.length === 0 ? (
+        <p className="ps-board__empty">
+          {t('exercizer.practice.leaderboard.empty', {
+            defaultValue: "Personne n'a encore de score enregistré sur cet exercice : connectez-vous et soyez le premier !",
+          })}
+        </p>
+      ) : (
+        <>
+          <p className="ps-board__rule">
+            {t('exercizer.practice.leaderboard.rule', {
+              defaultValue: 'Le meilleur score, puis le meilleur temps ; [[count]] joueur(s).',
+              count: rows[0].total,
+            })}
+          </p>
+          <table className="ps-board__table">
+            <thead>
+              <tr>
+                <th scope="col">{t('exercizer.practice.leaderboard.rank', { defaultValue: 'Rang' })}</th>
+                <th scope="col">{t('exercizer.practice.leaderboard.player', { defaultValue: 'Joueur' })}</th>
+                <th scope="col">{t('exercizer.practice.results.score', { defaultValue: 'Score' })}</th>
+                <th scope="col">{t('exercizer.practice.results.time', { defaultValue: 'Temps' })}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr
+                  key={row.pos}
+                  className={`${row.me ? 'is-me' : ''}${index > 0 && row.pos > rows[index - 1].pos + 1 ? ' is-gap' : ''}`}
+                  data-testid="practice-leaderboard-row"
+                >
+                  <td>{formatRank(row.rank)}</td>
+                  <td>
+                    {row.me && <strong>{t('exercizer.practice.leaderboard.you', { defaultValue: 'Vous' })} · </strong>}
+                    {row.pseudo ?? <span className="ps-board__anonymous">{anonymous}</span>}
+                  </td>
+                  <td>
+                    {formatScore(row.score)} / {formatScore(row.max_score)}
+                  </td>
+                  <td>{row.duration_seconds !== null ? formatClock(row.duration_seconds) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {user.data && profile.data && !profile.data.pseudo && (
+        <p className="ps-board__hint" data-testid="practice-leaderboard-pseudo-hint">
+          {mine
+            ? t('exercizer.practice.leaderboard.hint.anonymous', {
+                defaultValue: 'Vous y paraissez « Anonyme ».',
+              })
+            : null}{' '}
+          <a href={`${RESULTS}#pseudo`}>
+            {t('exercizer.practice.leaderboard.hint', { defaultValue: 'Choisir un pseudo pour le classement →' })}
+          </a>
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ── Pseudo ──────────────────────────────────────────────────────────────────
+
+/** Le pseudo des classements, sur la page « Mes résultats ». */
+function PseudoForm() {
+  const { t } = useTranslation(['exercizer', 'common']);
+  const queryClient = useQueryClient();
+  const profile = useProfile(true);
+  const [value, setValue] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const current = profile.data?.pseudo ?? '';
+  const shown = value ?? current;
+  const save = async (pseudo: string) => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const saved = await saveProfile(pseudo);
+      queryClient.setQueryData(['practice', 'profile'], saved);
+      void queryClient.invalidateQueries({ queryKey: ['practice', 'leaderboard'] });
+      setValue(null);
+      setMessage({
+        ok: true,
+        text: saved.pseudo
+          ? t('exercizer.practice.pseudo.saved', { defaultValue: 'Pseudo enregistré.' })
+          : t('exercizer.practice.pseudo.removed', { defaultValue: 'Pseudo retiré : vous paraissez « Anonyme ».' }),
+      });
+    } catch (err) {
+      setMessage({
+        ok: false,
+        text: t(err instanceof PseudoError ? err.code : 'exercizer.practice.check.error', {
+          defaultValue: "Ce pseudo n'a pas pu être enregistré.",
+        }),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      id="pseudo"
+      className="ps-pseudo"
+      data-testid="practice-pseudo"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(shown);
+      }}
+    >
+      <label htmlFor="ps-pseudo-input">
+        {t('exercizer.practice.pseudo.label', { defaultValue: 'Mon pseudo dans les classements' })}
+      </label>
+      <div className="ps-pseudo__row">
+        <input
+          id="ps-pseudo-input"
+          type="text"
+          maxLength={20}
+          autoComplete="off"
+          value={shown}
+          placeholder={t('exercizer.practice.leaderboard.anonymous', { defaultValue: 'Anonyme' })}
+          aria-describedby="ps-pseudo-help"
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <button type="submit" className="ps-btn ps-btn--primary" disabled={saving}>
+          {t('exercizer.practice.pseudo.save', { defaultValue: 'Enregistrer' })}
+        </button>
+        {current && (
+          <button type="button" className="ps-btn ps-btn--soft" disabled={saving} onClick={() => void save('')}>
+            {t('exercizer.practice.pseudo.remove', { defaultValue: 'Rester anonyme' })}
+          </button>
+        )}
+      </div>
+      <p id="ps-pseudo-help" className="ps-pseudo__help">
+        {t('exercizer.practice.pseudo.help', {
+          defaultValue:
+            "Visible de tous dans le classement des exercices. N'y mettez ni votre nom ni rien qui permette de vous reconnaître. 3 à 20 caractères : lettres, chiffres, espace, tiret. Sans pseudo, vous paraissez « Anonyme ».",
+        })}
+      </p>
+      {message && (
+        <p role="status" className={message.ok ? 'ps-pseudo__ok' : 'ps-pseudo__error'} data-testid="practice-pseudo-message">
+          {message.text}
+        </p>
+      )}
+    </form>
+  );
+}
+
 // ── Mes résultats ───────────────────────────────────────────────────────────
 
 const dateTime = (iso: string) => {
@@ -121,7 +295,7 @@ const dateTime = (iso: string) => {
     : date.toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-function ExerciseRow({ row }: { row: ExerciseResults }) {
+function ExerciseRow({ row, rank }: { row: ExerciseResults; rank?: { rank: number; total: number } }) {
   const { t } = useTranslation(['exercizer', 'common']);
   const [open, setOpen] = useState(false);
   const ratio = row.best.max_score > 0 ? row.best.score / row.best.max_score : 0;
@@ -131,6 +305,9 @@ function ExerciseRow({ row }: { row: ExerciseResults }) {
         <a className="ps-results__title" href={`${PAGE}/exercice/${row.subject_id}`}>
           {row.title}
         </a>
+        <span className="ps-results__rank" data-testid="practice-results-rank">
+          {rank ? `${formatRank(rank.rank)} / ${rank.total}` : ''}
+        </span>
         <span className={`ps-results__score${ratio === 1 ? ' is-perfect' : ''}`} data-testid="practice-results-best">
           {formatScore(row.best.score)} / {formatScore(row.best.max_score)}
         </span>
@@ -192,6 +369,11 @@ export function Results() {
     enabled: !!user.data,
   });
   const rows = useMemo(() => summarizeAttempts(attempts.data ?? []), [attempts.data]);
+  const ranks = useQuery({ queryKey: ['practice', 'ranks'], queryFn: getRanks, retry: false, enabled: !!user.data });
+  const rankOf = useMemo(
+    () => new Map((ranks.data ?? []).map((r) => [r.subject_id, { rank: Number(r.rank), total: Number(r.total) }])),
+    [ranks.data],
+  );
   if (user.isLoading || (user.data && attempts.isLoading)) return <LoadingScreen position={false} />;
   if (!user.data) {
     return (
@@ -210,6 +392,8 @@ export function Results() {
   if (attempts.isError) return <Alert type="danger">{t('exercizer.practice.check.error')}</Alert>;
   if (!rows.length) {
     return (
+      <>
+      <PseudoForm />
       <div className="ps-results__empty" data-testid="practice-results-empty">
         <p>
           {t('exercizer.practice.results.none', {
@@ -217,11 +401,13 @@ export function Results() {
           })}
         </p>
       </div>
+      </>
     );
   }
   const totals = resultsTotals(rows);
   return (
     <div className="ps-results" data-testid="practice-results">
+      <PseudoForm />
       <ul className="ps-results__totals">
         <li>
           <strong>{totals.exercises}</strong> {t('exercizer.practice.results.exercises', { defaultValue: 'exercice(s)' })}
@@ -240,7 +426,7 @@ export function Results() {
       </p>
       <ul className="ps-results__list">
         {rows.map((row) => (
-          <ExerciseRow key={row.subject_id} row={row} />
+          <ExerciseRow key={row.subject_id} row={row} rank={rankOf.get(row.subject_id)} />
         ))}
       </ul>
     </div>
@@ -271,6 +457,7 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState(false);
   const replayed = useRef(false);
+  const queryClient = useQueryClient();
   // Temps limité (sql/052) : les questions restent cachées jusqu'à « Commencer », puis le chrono
   // tourne ; à zéro, les réponses données sont corrigées telles quelles. Rien n'est gardé côté
   // serveur : recharger la page recommence l'exercice.
@@ -280,6 +467,19 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   const [usedSeconds, setUsedSeconds] = useState<number | null>(null);
   // Sans chrono, le temps se compte depuis l'ouverture de la page : c'est lui que garde « Mes résultats ».
   const openedAt = useRef(Date.now());
+  // Le départ signé par le serveur, qui mesure lui-même le temps gardé avec l'essai (classements).
+  const startToken = useRef<string | undefined>(undefined);
+  const askStart = () =>
+    void startAttempt(subjectId)
+      .then((started) => {
+        startToken.current = started.start_token;
+      })
+      .catch(() => undefined);
+  useEffect(() => {
+    // Exercice sans chrono : l'essai part à l'ouverture de la page. Chronométré : au clic sur « Commencer ».
+    if (detail.data && timeLimitOf(detail.data.subject) === null && !startToken.current) askStart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail.data]);
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
@@ -302,7 +502,9 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
       const body = grains
         .filter((grain) => isQuestion(grain.grain_type_id))
         .map((grain) => ({ grain_id: grain.id, custom_copy_data: given[grain.id] ?? grain.grain_copy_data.custom_copy_data ?? {} }));
-      setResult(await checkAnswers(subjectId, body, used ?? undefined));
+      const checked = await checkAnswers(subjectId, body, measured ? startToken.current : undefined);
+      setResult(checked);
+      if (checked.recorded) void queryClient.invalidateQueries({ queryKey: ['practice', 'leaderboard', subjectId] });
       document.getElementById('ps-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {
       setError(true);
@@ -329,6 +531,7 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
   });
   const start = () => {
     const now = Date.now();
+    askStart();
     setStartedAt(now);
     setDeadline(now + (limit ?? 0) * 1000);
   };
@@ -364,6 +567,7 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
             {t('exercizer.summary.start', { defaultValue: 'Commencer' })}
           </button>
         </section>
+        <Leaderboard subjectId={subjectId} />
       </article>
     );
   }
@@ -482,6 +686,7 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
           </button>
         )}
       </div>
+      <Leaderboard subjectId={subjectId} />
     </article>
   );
 }

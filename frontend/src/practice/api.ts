@@ -77,19 +77,28 @@ export const readBoot = (): PracticeBoot => {
 export const getPublicSubject = (id: number) => fetch(`${BASE}/subject/${id}`).then((r) => json<PracticeDetail>(r));
 
 /**
- * Corrige les réponses. `durationSeconds` : le temps mis, gardé avec l'essai d'un usager connecté
- * (« Mes résultats ») ; le serveur ignore une valeur hors de 0 à 6 h.
+ * Le départ d'un essai, signé par le serveur : renvoyé avec les réponses, il lui permet de mesurer
+ * LUI-MÊME le temps mis (classements, « Mes résultats »). Sans lui, l'essai est gardé sans temps.
  */
+export const startAttempt = (id: number) =>
+  fetch(`${BASE}/subject/${id}/start`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...xsrf() },
+    body: '{}',
+  }).then((r) => json<{ start_token: string }>(r));
+
+/** Corrige les réponses ; `startToken` : le départ signé de l'essai (cf. `startAttempt`). */
 export const checkAnswers = (
   id: number,
   answers: Array<{ grain_id: number; custom_copy_data: GrainCustomCopyData }>,
-  durationSeconds?: number,
+  startToken?: string,
 ) =>
   fetch(`${BASE}/subject/${id}/check`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...xsrf() },
-    body: JSON.stringify(durationSeconds === undefined ? { answers } : { answers, duration_seconds: durationSeconds }),
+    body: JSON.stringify(startToken ? { answers, start_token: startToken } : { answers }),
   }).then((r) => json<CheckResult>(r));
 
 export type PracticeAttempt = {
@@ -137,4 +146,52 @@ export function takePending(subjectId: number): Record<number, GrainCustomCopyDa
   } catch {
     return null;
   }
+}
+
+// ── Classements et pseudo (sql/054) ─────────────────────────────────────────
+
+/** Une ligne du classement d'un exercice : jamais le nom, un pseudo ou rien (anonyme). */
+export interface LeaderboardRow {
+  rank: number;
+  pos: number;
+  score: number;
+  max_score: number;
+  duration_seconds: number | null;
+  total: number;
+  pseudo: string | null;
+  /** La ligne de l'usager connecté. */
+  me: boolean;
+}
+
+export const getLeaderboard = (id: number) =>
+  fetch(`${BASE}/subject/${id}/leaderboard`, { credentials: 'same-origin' }).then((r) => json<LeaderboardRow[]>(r));
+
+export const getRanks = () =>
+  fetch(`${BASE}/ranks`, { credentials: 'same-origin' }).then((r) =>
+    json<Array<{ subject_id: number; rank: number; total: number }>>(r),
+  );
+
+export const getProfile = () =>
+  fetch(`${BASE}/profile`, { credentials: 'same-origin' }).then((r) => json<{ pseudo: string | null }>(r));
+
+/** Erreur de pseudo : `code` est la clé i18n renvoyée par le serveur (longueur, forme, mot refusé, pris). */
+export class PseudoError extends Error {
+  constructor(public code: string) {
+    super(code);
+  }
+}
+
+/** Pose le pseudo (vide : le retire). */
+export async function saveProfile(pseudo: string): Promise<{ pseudo: string | null }> {
+  const response = await fetch(`${BASE}/profile`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...xsrf() },
+    body: JSON.stringify({ pseudo }),
+  });
+  if (response.status === 400 || response.status === 409) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new PseudoError(body.error ?? 'exercizer.practice.pseudo.shape');
+  }
+  return json<{ pseudo: string | null }>(response);
 }

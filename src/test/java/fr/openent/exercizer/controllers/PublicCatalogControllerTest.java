@@ -39,19 +39,6 @@ public class PublicCatalogControllerTest {
 	}
 
 	@Test
-	public void durationIsKeptOnlyWhenPlausible() {
-		assertEquals(Integer.valueOf(30), PublicCatalogController.durationOf(30));
-		assertEquals(Integer.valueOf(13), PublicCatalogController.durationOf(12.6));
-		assertEquals(Integer.valueOf(0), PublicCatalogController.durationOf(0));
-		assertEquals(Integer.valueOf(6 * 3600), PublicCatalogController.durationOf(6 * 3600));
-		assertNull("au-delà de 6 h, la page est restée ouverte", PublicCatalogController.durationOf(6 * 3600 + 1));
-		assertNull(PublicCatalogController.durationOf(-1));
-		assertNull(PublicCatalogController.durationOf("30"));
-		assertNull(PublicCatalogController.durationOf(null));
-		assertNull(PublicCatalogController.durationOf(Double.NaN));
-	}
-
-	@Test
 	public void publicSubjectHidesAuthor() {
 		final JsonObject subject = new JsonObject().put("id", 1).put("title", "T").put("owner", "uid")
 				.put("owner_username", "Mme X").put("authors_contributors", "Mme X");

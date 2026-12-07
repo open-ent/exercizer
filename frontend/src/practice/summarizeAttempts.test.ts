@@ -48,3 +48,12 @@ describe('summarizeAttempts', () => {
     expect(resultsTotals(rows)).toEqual({ exercises: 2, attempts: 5, perfect: 1 });
   });
 });
+
+describe('formatRank', () => {
+  it('écrit le rang en français', async () => {
+    const { formatRank } = await import('./results');
+    expect(formatRank(1)).toBe('1er');
+    expect(formatRank(2)).toBe('2e');
+    expect(formatRank(11)).toBe('11e');
+  });
+});

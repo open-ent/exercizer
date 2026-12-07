@@ -83,3 +83,6 @@ export function resultsTotals(results: ExerciseResults[]) {
     perfect: results.filter((r) => ratio(r.best) === 1).length,
   };
 }
+
+/** « 1er », « 2e », « 3e »… : le rang en français. */
+export const formatRank = (rank: number) => (rank === 1 ? '1er' : `${rank}e`);

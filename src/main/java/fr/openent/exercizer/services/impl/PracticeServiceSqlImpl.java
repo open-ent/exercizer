@@ -121,4 +121,82 @@ public class PracticeServiceSqlImpl {
 						"WHERE a.user_id = ? AND s.is_deleted = false ORDER BY a.created DESC LIMIT " + ATTEMPTS_LIMIT,
 				new JsonArray().add(userId), SqlResult.validResultHandler(handler, "cfitem_ids"));
 	}
+
+	// ── Classements et pseudos (sql/054) ────────────────────────────────────────────
+
+	/** Nombre de lignes d'un classement (la ligne de l'usager s'y ajoute s'il est plus loin). */
+	public static final int LEADERBOARD_SIZE = 10;
+
+	/**
+	 * Le meilleur essai de chaque usager sur un sujet : meilleur ratio score / barème, puis temps le plus
+	 * court (un essai sans temps mesuré vient après), puis le plus ancien. {@code where} filtre les essais.
+	 */
+	private static String bestPerUser(final String where, final String partition) {
+		return "SELECT DISTINCT ON (" + partition + "a.user_id) a.subject_id, a.user_id, a.score, a.max_score, " +
+				"a.duration_seconds, a.created, " +
+				"(CASE WHEN a.max_score > 0 THEN a.score / a.max_score ELSE 0 END) AS ratio " +
+				"FROM " + S + "practice_attempt AS a WHERE " + where + " " +
+				"ORDER BY " + partition + "a.user_id, ratio DESC, a.duration_seconds ASC NULLS LAST, a.created ASC";
+	}
+
+	/**
+	 * Le classement d'un sujet : les {@link #LEADERBOARD_SIZE} premiers, plus la ligne de l'usager s'il est
+	 * plus loin. Chaque ligne : rang (ex æquo partagés), score, temps, pseudo (ou rien : anonyme), et
+	 * {@code me}. L'identifiant des usagers ne sort JAMAIS de la requête. {@code userId} peut être nul.
+	 */
+	public void leaderboard(final Long subjectId, final String userId, final Handler<Either<String, JsonArray>> handler) {
+		final String query = "WITH best AS (" + bestPerUser("a.subject_id = ?", "") + "), " +
+				"ranked AS (SELECT b.*, " +
+				"RANK() OVER (ORDER BY ratio DESC, duration_seconds ASC NULLS LAST) AS rank, " +
+				"ROW_NUMBER() OVER (ORDER BY ratio DESC, duration_seconds ASC NULLS LAST, created ASC) AS pos, " +
+				"COUNT(*) OVER () AS total FROM best AS b) " +
+				"SELECT r.rank, r.pos, r.score, r.max_score, r.duration_seconds, r.total, p.pseudo, " +
+				"COALESCE(r.user_id = ?, false) AS me " +
+				"FROM ranked AS r LEFT JOIN " + S + "practice_profile AS p ON p.user_id = r.user_id " +
+				"WHERE r.pos <= ? OR COALESCE(r.user_id = ?, false) ORDER BY r.pos";
+		final JsonArray params = new JsonArray().add(subjectId);
+		if (userId == null) params.addNull(); else params.add(userId);
+		params.add(LEADERBOARD_SIZE);
+		if (userId == null) params.addNull(); else params.add(userId);
+		sql.prepared(query, params, SqlResult.validResultHandler(handler));
+	}
+
+	/** Le rang de l'usager dans le classement de chaque sujet qu'il a fait : {subject_id, rank, total}. */
+	public void ranks(final String userId, final Handler<Either<String, JsonArray>> handler) {
+		final String query = "WITH best AS (" + bestPerUser("a.subject_id IN (SELECT DISTINCT subject_id FROM " + S +
+				"practice_attempt WHERE user_id = ?)", "a.subject_id, ") + "), " +
+				"ranked AS (SELECT subject_id, user_id, " +
+				"RANK() OVER (PARTITION BY subject_id ORDER BY ratio DESC, duration_seconds ASC NULLS LAST) AS rank, " +
+				"COUNT(*) OVER (PARTITION BY subject_id) AS total FROM best) " +
+				"SELECT subject_id, rank, total FROM ranked WHERE user_id = ?";
+		sql.prepared(query, new JsonArray().add(userId).add(userId), SqlResult.validResultHandler(handler));
+	}
+
+	public void pseudo(final String userId, final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("SELECT pseudo FROM " + S + "practice_profile WHERE user_id = ?", new JsonArray().add(userId),
+				SqlResult.validUniqueResultHandler(handler));
+	}
+
+	/**
+	 * Pose (ou change) le pseudo, déjà validé ({@code Pseudonyms}). Un pseudo déjà pris par un autre usager,
+	 * sans tenir compte de la casse, rend l'erreur {@code exercizer.practice.pseudo.taken}.
+	 */
+	public void savePseudo(final String userId, final String pseudo, final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("INSERT INTO " + S + "practice_profile (user_id, pseudo) VALUES (?, ?) " +
+						"ON CONFLICT (user_id) DO UPDATE SET pseudo = EXCLUDED.pseudo, modified = NOW() RETURNING pseudo",
+				new JsonArray().add(userId).add(pseudo), SqlResult.validUniqueResultHandler(event -> {
+					if (event.isLeft() && event.left().getValue() != null
+							&& event.left().getValue().contains("practice_profile_pseudo_idx")) {
+						handler.handle(new Either.Left<>("exercizer.practice.pseudo.taken"));
+					} else {
+						handler.handle(event);
+					}
+				}));
+	}
+
+	/** Retire le pseudo : l'usager redevient anonyme dans les classements. */
+	public void deletePseudo(final String userId, final Handler<Either<String, JsonObject>> handler) {
+		sql.prepared("DELETE FROM " + S + "practice_profile WHERE user_id = ?", new JsonArray().add(userId),
+				SqlResult.validRowsResultHandler(handler));
+	}
 }

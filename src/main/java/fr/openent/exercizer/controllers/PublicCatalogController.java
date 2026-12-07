@@ -1,5 +1,7 @@
 package fr.openent.exercizer.controllers;
 
+import fr.openent.exercizer.practice.Pseudonyms;
+
 import static org.entcore.common.http.response.DefaultResponseHandler.arrayResponseHandler;
 
 import fr.openent.exercizer.practice.AutomaticCorrection;
@@ -7,12 +9,14 @@ import fr.openent.exercizer.practice.PracticePages;
 import fr.openent.exercizer.practice.PublicCopyData;
 import fr.openent.exercizer.practice.RateLimiter;
 import fr.openent.exercizer.practice.SiteIndex;
+import fr.openent.exercizer.practice.StartTokens;
 import fr.openent.exercizer.services.ICatalogService;
 import fr.openent.exercizer.services.impl.CatalogServiceSqlImpl;
 import fr.openent.exercizer.services.impl.PracticeServiceSqlImpl;
 import fr.wseduc.rs.ApiDoc;
 import fr.wseduc.rs.Get;
 import fr.wseduc.rs.Post;
+import fr.wseduc.rs.Put;
 import fr.wseduc.security.ActionType;
 import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.Either;
@@ -110,7 +114,124 @@ public class PublicCatalogController extends ControllerHelper {
 		});
 	}
 
+	@Get("/practice/ranks")
+	@ApiDoc("The user's rank in the leaderboard of each subject they did: [{subject_id, rank, total}].")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void ranks(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null) {
+				unauthorized(request);
+				return;
+			}
+			practiceService.ranks(user.getUserId(), arrayResponseHandler(request));
+		});
+	}
+
+	@Get("/practice/profile")
+	@ApiDoc("The user's pseudonym on the public site leaderboards: {pseudo} (null: anonymous).")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void profile(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null) {
+				unauthorized(request);
+				return;
+			}
+			practiceService.pseudo(user.getUserId(), event -> {
+				if (event.isLeft()) {
+					renderError(request);
+					return;
+				}
+				renderJson(request, new JsonObject().put("pseudo", event.right().getValue().getString("pseudo")));
+			});
+		});
+	}
+
+	@Put("/practice/profile")
+	@ApiDoc("Sets the user's pseudonym: body {pseudo}; empty removes it. 400 {error} when refused "
+			+ "(length, shape, refused word), 409 {error} when taken.")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void saveProfile(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null) {
+				unauthorized(request);
+				return;
+			}
+			RequestUtils.bodyToJson(request, body -> {
+				final String pseudo = Pseudonyms.clean(body.getValue("pseudo") instanceof String ? body.getString("pseudo") : "");
+				if (pseudo.isEmpty()) {
+					practiceService.deletePseudo(user.getUserId(), event -> {
+						if (event.isLeft()) renderError(request);
+						else renderJson(request, new JsonObject().putNull("pseudo"));
+					});
+					return;
+				}
+				final String problem = Pseudonyms.problem(pseudo);
+				if (problem != null) {
+					badRequest(request, problem);
+					return;
+				}
+				practiceService.savePseudo(user.getUserId(), pseudo, event -> {
+					if (event.isRight()) {
+						renderJson(request, new JsonObject().put("pseudo", pseudo));
+					} else if ("exercizer.practice.pseudo.taken".equals(event.left().getValue())) {
+						renderJson(request, new JsonObject().put("error", "exercizer.practice.pseudo.taken"), 409);
+					} else {
+						renderError(request);
+					}
+				});
+			});
+		});
+	}
+
 	// ── Routes publiques ────────────────────────────────────────────────────────
+
+	@Post("/practice/subject/:id/start")
+	@ApiDoc("Starts an attempt at a public subject: returns {start_token}, signed by the server, to send back "
+			+ "with the answers; the time taken is measured from it.")
+	public void start(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		final Long id = idParam(request);
+		if (id == null) return;
+		practiceService.isPublic(id, isPublic -> {
+			if (!isPublic) notFound(request);
+			else renderJson(request, new JsonObject().put("start_token", StartTokens.issue(id)));
+		});
+	}
+
+	@Get("/practice/subject/:id/leaderboard")
+	@ApiDoc("Public leaderboard of a subject: best score, then best time, one line per user (pseudonym or "
+			+ "anonymous, never the name); the first ones, plus the signed-in user's own line.")
+	public void leaderboard(final HttpServerRequest request) {
+		if (!enabled()) {
+			notFound(request);
+			return;
+		}
+		final Long id = idParam(request);
+		if (id == null) return;
+		practiceService.isPublic(id, isPublic -> {
+			if (!isPublic) {
+				notFound(request);
+				return;
+			}
+			UserUtils.getUserInfos(eb, request, user ->
+					practiceService.leaderboard(id, user == null ? null : user.getUserId(), arrayResponseHandler(request)));
+		});
+	}
 
 	@Get("/practice/config")
 	@ApiDoc("Public site settings: title, sign-up and ENT links. 404 when the public site is disabled.")
@@ -573,7 +694,9 @@ public class PublicCatalogController extends ControllerHelper {
 					return;
 				}
 				final JsonObject result = correct(grains, given);
-				final Integer duration = durationOf(body.getValue("duration_seconds"));
+				// Le temps est mesuré par le SERVEUR, depuis le départ qu'il a signé : un temps envoyé par
+				// le navigateur se falsifie d'une ligne et fausserait les classements.
+				final Integer duration = StartTokens.elapsedSeconds(body.getValue("start_token"), id);
 				UserUtils.getUserInfos(eb, request, user -> record(request, user, id, result, given, duration));
 			});
 		});
@@ -628,17 +751,6 @@ public class PublicCatalogController extends ControllerHelper {
 				.put("score", AutomaticCorrection.formatScore(score))
 				.put("max_score", AutomaticCorrection.formatScore(maxScore))
 				.put("grains", results);
-	}
-
-	/** Plafond du temps d'un essai (6 h) : au-delà, la page est restée ouverte, ce n'est pas un temps. */
-	static final int MAX_DURATION_SECONDS = 6 * 3600;
-
-	/** Le temps mis, transmis par le navigateur : un entier de 0 à 6 h, sinon rien. */
-	static Integer durationOf(final Object value) {
-		if (!(value instanceof Number)) return null;
-		final double seconds = ((Number) value).doubleValue();
-		if (Double.isNaN(seconds) || seconds < 0 || seconds > MAX_DURATION_SECONDS) return null;
-		return (int) Math.round(seconds);
 	}
 
 	private void record(final HttpServerRequest request, final UserInfos user, final Long subjectId,

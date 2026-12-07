@@ -1321,7 +1321,7 @@
 }
 .ps-site .ps-results__line {
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr auto auto auto auto;
   align-items: center;
   gap: 8px 20px;
 }
@@ -1368,6 +1368,93 @@
   .ps-site .ps-results__line {
     grid-template-columns: 1fr auto;
   }
+}
+
+.ps-site .ps-results__rank {
+  color: var(--ps-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Classement d'un exercice */
+.ps-site .ps-board {
+  margin-top: 32px;
+  padding: 22px;
+  border-radius: var(--ps-radius);
+  background: #fff;
+  border: 1px solid var(--ps-line);
+  box-shadow: var(--ps-shadow);
+}
+.ps-site .ps-board h2 {
+  font-size: 20px;
+}
+.ps-site .ps-board__rule,
+.ps-site .ps-board__empty,
+.ps-site .ps-board__hint {
+  margin: 8px 0 12px;
+  color: var(--ps-muted);
+}
+.ps-site .ps-board__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ps-site .ps-board__table th,
+.ps-site .ps-board__table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--ps-line);
+  text-align: left;
+}
+.ps-site .ps-board__table tr.is-me td {
+  background: var(--ps-primary-soft);
+  font-weight: 600;
+}
+.ps-site .ps-board__table tr.is-gap td {
+  border-top: 3px dotted var(--ps-line);
+}
+.ps-site .ps-board__anonymous {
+  color: var(--ps-muted);
+  font-style: italic;
+}
+
+/* Pseudo */
+.ps-site .ps-pseudo {
+  margin-bottom: 20px;
+  padding: 18px;
+  border-radius: var(--ps-radius);
+  background: #fff;
+  border: 1px solid var(--ps-line);
+}
+.ps-site .ps-pseudo label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.ps-site .ps-pseudo__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ps-site .ps-pseudo input {
+  flex: 1 1 220px;
+  max-width: 320px;
+  padding: 10px 12px;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  font: inherit;
+}
+.ps-site .ps-pseudo__help {
+  margin: 8px 0 0;
+  color: var(--ps-muted);
+  font-size: 14px;
+}
+.ps-site .ps-pseudo__ok {
+  margin: 8px 0 0;
+  color: #1d7a46;
+}
+.ps-site .ps-pseudo__error {
+  margin: 8px 0 0;
+  color: #b3261e;
 }
 
 /* Pied de page */
