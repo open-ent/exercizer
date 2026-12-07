@@ -242,6 +242,9 @@ export function answerText(grainCopy: GrainCopy, noAnswer: string): string {
       }
       return text;
     }
+    case GRAIN.MINDMAP:
+      // Les étiquettes retrouvées, dans l'ordre de lecture de la carte — celui des cases.
+      return (data.zones ?? []).map((zone) => `${zone.answer || noAnswer}${EOL}`).join('');
     default:
       return '';
   }

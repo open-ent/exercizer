@@ -20,6 +20,7 @@ import { Grain, GrainCustomData, GrainData, GrainType } from '../types';
 import { GrainTypeIcon } from './GrainTypeIcon';
 import { GrainTypePicker } from './GrainTypePicker';
 import { AssociationEditor, MultipleAnswerEditor, OrderEditor, QcmEditor } from './grains/ListTypes';
+import { MindmapEditor } from './grains/MindmapEditor';
 import { OpenAnswerEditor, SimpleAnswerEditor } from './grains/SimpleTypes';
 import { ScormGrainNotice } from './grains/ScormGrainNotice';
 import { ZoneEditor } from './zones/ZoneEditors';
@@ -348,6 +349,8 @@ export function GrainCard({
               <AssociationEditor customData={customData} onChange={patchCustom} />
             ) : grain.grain_type_id === GRAIN.ORDER_BY ? (
               <OrderEditor customData={customData} onChange={patchCustom} />
+            ) : grain.grain_type_id === GRAIN.MINDMAP ? (
+              <MindmapEditor customData={customData} onChange={patchCustom} />
             ) : null}
 
             {/* ── Aide et explication ── */}

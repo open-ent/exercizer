@@ -57,4 +57,12 @@
         <path fill-rule="evenodd" clip-rule="evenodd" d="M12.5 6a2 2 0 0 0-2 2v32a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-24Zm-6 2a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v32a6 6 0 0 1-6 6h-24a6 6 0 0 1-6-6V8Z" />
         <path d="M18.5 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18.5 25a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18.5 34a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM22.5 16a2 2 0 0 1 2-2h8a2 2 0 1 1 0 4h-8a2 2 0 0 1-2-2ZM22.5 25a2 2 0 0 1 2-2h8a2 2 0 1 1 0 4h-8a2 2 0 0 1-2-2ZM22.5 34a2 2 0 0 1 2-2h8a2 2 0 1 1 0 4h-8a2 2 0 0 1-2-2Z" />
     </symbol>
+    <symbol id="mindmap" viewBox="0 0 70 70">
+        <title>Carte mentale</title>
+        <path d="M45 35C50 35 50 25 55 25M45 35C50 35 50 45 55 45M25 35H19" stroke="#2A9CC8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <rect x="25" y="27" width="20" height="16" rx="4" fill="#2A9CC8"/>
+        <rect x="4" y="29.25" width="15" height="11.5" rx="3.5" fill="none" stroke="#2A9CC8" stroke-width="2.5"/>
+        <rect x="55" y="19.5" width="11" height="11" rx="3" fill="none" stroke="#2A9CC8" stroke-width="2.5"/>
+        <rect x="55" y="39.5" width="11" height="11" rx="3" fill="none" stroke="#2A9CC8" stroke-width="2.5"/>
+    </symbol>
 </svg>

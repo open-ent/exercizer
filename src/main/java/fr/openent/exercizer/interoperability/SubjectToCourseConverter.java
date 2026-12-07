@@ -30,6 +30,7 @@ public class SubjectToCourseConverter {
     /** Les trois types « à zones » ne sont pas convertibles ; leurs identifiants sont 11 et 12. */
     private static final String AREA_SELECT = "area_select";
     private static final String AREA_SELECT_IMAGE = "area_select_image";
+    private static final String MINDMAP = "mindmap";
 
     /** Un trou dans le contenu d'un texte à trous, tel que l'écrit exercizer. */
     private static final Pattern FILL_ZONE =
@@ -92,6 +93,16 @@ public class SubjectToCourseConverter {
         JsonObject data = grainData(grain);
         JsonObject customData = data.getJsonObject("custom_data", new JsonObject());
         String location = "grain #" + rank + (type == null ? "" : " (" + type + ")");
+
+        if (MINDMAP.equals(type)) {
+            // Une carte mentale n'a d'équivalent dans aucun format cible : la réduire à un texte à
+            // trous perdrait la carte, c'est-à-dire tout l'exercice. L'export OEIP, lui, la garde —
+            // il transporte le grain tel quel.
+            report.dropped("exercizer.mindmap.not.exportable",
+                    "La carte mentale de " + location + " n'a d'équivalent dans aucun format "
+                            + "cible : elle n'est pas exportée.", location);
+            return null;
+        }
 
         if (AREA_SELECT.equals(type) || AREA_SELECT_IMAGE.equals(type)) {
             // Les zones à cliquer reposent sur des coordonnées dans une image : aucun des formats

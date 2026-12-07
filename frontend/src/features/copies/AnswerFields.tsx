@@ -7,6 +7,7 @@ import { GRAIN } from '../../grains';
 import { GrainAnswer, GrainCustomCopyData } from '../../types';
 import { RichTextEditor } from '../RichTextEditor';
 import { ZoneAnswerFields } from '../zones/ZoneAnswers';
+import { MindmapAnswerFields } from './MindmapFields';
 import { ScormPlayer } from './ScormPlayer';
 
 /**
@@ -60,6 +61,9 @@ export function AnswerFields({ grainTypeId, data, onChange, readOnly }: AnswerFi
           readOnly={readOnly}
         />
       );
+    case GRAIN.MINDMAP:
+      // La carte arrive masquée dans la copie : ce composant n'a rien à cacher lui-même.
+      return <MindmapAnswerFields data={data} onChange={onChange} readOnly={readOnly} />;
     default:
       // Énoncé : rien à remplir.
       return null;

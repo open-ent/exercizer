@@ -7,7 +7,9 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { getGrains, getSubjects, getSubjectsScheduledAsTeacher } from '../api';
 import { blockStyle, ZoneCanvas } from '../features/zones/ZoneParts';
 import { byOrder, GRAIN, isQuestion, isUndecided, questionNumber, statementOf } from '../grains';
+import { MindmapView } from '../features/grains/MindmapView';
 import { DEFAULT_MEDIA_LABELS, MediaLabels, mediaLabels, mentionMedia } from '../media';
+import { parseMindmap } from '../mindmap';
 import { Grain, GrainAnswer, GrainZone, Subject } from '../types';
 import { formatDateTime } from '../utils';
 import { answersTypeOf, printableFillText, sanitizeHtml } from '../zones';
@@ -54,6 +56,7 @@ const TYPE_LABELS: Record<number, string> = {
   [GRAIN.TEXT_TO_FILL]: 'exercizer.grain.type.texttofill',
   [GRAIN.AREA_SELECT]: 'exercizer.grain.type.areaselect',
   [GRAIN.AREA_SELECT_IMAGE]: 'exercizer.grain.type.areaselectimage',
+  [GRAIN.MINDMAP]: 'exercizer.grain.type.mindmap',
 };
 
 /** Une ligne vide à compléter à la main. */
@@ -223,6 +226,25 @@ export function PrintedGrain({
     case GRAIN.OPEN_ANSWER:
       body = <Blank lines={4} />;
       break;
+    case GRAIN.MINDMAP: {
+      // Sur la feuille de l'élève, la carte est imprimée AVEC ses cases numérotées et une ligne
+      // par case à côté ; sur le corrigé, la carte entière. Le dessin est le même qu'à l'écran.
+      const root = parseMindmap(custom.mindmap_xml);
+      const blanks = (custom.zones ?? []).map((zone) => Number(zone.id));
+      body = root ? (
+        <div className="d-flex flex-column gap-8">
+          <MindmapView root={root} blanks={showResponses ? [] : blanks} />
+          {!showResponses &&
+            blanks.map((id, index) => (
+              <div key={id} className="d-flex align-items-center gap-8">
+                <span className="fw-bold">{index + 1}.</span>
+                <Blank />
+              </div>
+            ))}
+        </div>
+      ) : null;
+      break;
+    }
     case GRAIN.MULTIPLE_ANSWERS:
       body = (
         <div className="d-flex flex-column gap-8">

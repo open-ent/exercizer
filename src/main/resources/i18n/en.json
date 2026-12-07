@@ -1204,5 +1204,22 @@
   "exercizer.notice.report.schoolbook_one": "School-home notebook: [[count]] note sent.",
   "exercizer.notice.report.schoolbook_other": "School-home notebook: [[count]] notes sent.",
   "exercizer.notice.report.schoolbook.failed": "School-home notebook: the note to parents could not be sent.",
-  "exercizer.notice.report.schoolbook.orphans": "No parent linked, so no note for: [[names]]."
+  "exercizer.notice.report.schoolbook.orphans": "No parent linked, so no note for: [[names]].",
+  "exercizer.grain.type.mindmap": "Mind map",
+  "exercizer.grain.mindmap.info": "Write the outline of the map, then click the labels the student will have to recall. Grading compares what they type with the label, ignoring case and accents.",
+  "exercizer.grain.mindmap.outline": "Map outline",
+  "exercizer.grain.mindmap.outline.help": "One line per label. Two more leading spaces to go one level down. The first line is the centre of the map.",
+  "exercizer.grain.mindmap.outline.placeholder": "Agreement\n  Within the noun phrase\n    The determiner\n    The adjective\n  With the verb\n    The subject",
+  "exercizer.grain.mindmap.paste": "Start from an existing map",
+  "exercizer.grain.mindmap.paste.label": "Map in Wisemapping format (XML)",
+  "exercizer.grain.mindmap.paste.help": "Paste here the content exported from Mind map (WXML format). The outline and the preview follow from it; labels to fill in are chosen afterwards.",
+  "exercizer.grain.mindmap.paste.apply": "Use this map",
+  "exercizer.grain.mindmap.paste.error": "This content does not describe a map: check that you pasted a WXML export.",
+  "exercizer.grain.mindmap.blanks": "Labels to fill in",
+  "exercizer.grain.mindmap.blanks.help": "Click a label to hide it; click it again to show it. Boxes are numbered in the reading order of the map.",
+  "exercizer.grain.mindmap.blanks.none": "No label is hidden: the subject cannot be assigned while the student has nothing to fill in.",
+  "exercizer.grain.mindmap.preview": "Map preview",
+  "exercizer.grain.mindmap.view": "Mind map",
+  "exercizer.grain.mindmap.answer": "Box [[rank]]",
+  "exercizer.grain.mindmap.missing": "The map of this question cannot be found."
 }

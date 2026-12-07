@@ -9,6 +9,7 @@
  */
 
 import { GRAIN, isQuestion } from './grains';
+import { blankMindmapXml, mindmapIsAnswerable } from './mindmap';
 import { zoneCopyData } from './zones';
 import {
   DisplayMode,
@@ -75,6 +76,12 @@ export function scheduleBlocker(grains: Grain[]): ScheduleBlocker {
         else if (answers.some((a) => a.text_left === '' || a.text_right === '')) {
           allAnswered = false;
         }
+        break;
+      case GRAIN.MINDMAP:
+        questions += 1;
+        // Une carte sans étiquette masquée n'est pas une question : l'élève n'aurait rien à y
+        // faire. Le type est neuf, aucun sujet existant n'en porte : le refuser ne bloque personne.
+        if (!mindmapIsAnswerable(grain.grain_data?.custom_data)) allAnswered = false;
         break;
       default:
         // Réponse simple, réponse ouverte, grains à zones : comptés, jamais recalés.
@@ -249,6 +256,14 @@ export function initialCopyData(grain: Grain, random: () => number = Math.random
     case GRAIN.AREA_SELECT_IMAGE:
       // Tout le grain est recopié — texte, image, propositions —, réponses des zones effacées.
       return zoneCopyData(data);
+
+    case GRAIN.MINDMAP:
+      // Les zones portent les étiquettes masquées, et la CARTE part masquée elle aussi : sans ce
+      // deuxième effacement, la réponse voyagerait en clair dans la copie de l'élève.
+      return {
+        ...zoneCopyData(data),
+        mindmap_xml: blankMindmapXml(data.mindmap_xml, data.zones),
+      };
 
     default:
       return {};

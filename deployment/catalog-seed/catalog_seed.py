@@ -22,6 +22,7 @@ Les rattachements aux programmes (ALIGNMENTS) des sujets de la 042, pour les pla
 n'est pas installé — source de la migration 045 :
     python3 deployment/catalog-seed/catalog_seed.py --alignments > src/main/resources/sql/045-catalog-alignments.sql
 """
+import html
 import json
 import os
 import re
@@ -74,6 +75,43 @@ def order(title, question, items, score=2, hint=None, explanation=None):
     return (9, _with(title, question, score, hint, explanation, {
         "correct_answer_list": [{"text": t, "order_by": i + 1} for i, t in enumerate(items)],
         "no_error_allowed": False}))
+
+
+TOPIC = re.compile(r'<topic\b[^>]*>')
+TOPIC_TEXT = re.compile(r'\stext\s*=\s*"([^"]*)"')
+TOPIC_ID = re.compile(r'\bid\s*=\s*"([^"]*)"')
+
+
+def carte_mentale(title, question, carte, masquees, score=2, hint=None, explanation=None):
+    """Carte mentale à compléter (type 14).
+
+    `carte` est un XML Wisemapping — celui que `packs/commun/histoire.py#mindmap_xml` fabrique pour
+    la ressource « carte » du pack : la carte de synthèse devient ainsi l'exercice, sans être saisie
+    deux fois. `masquees` énumère les étiquettes à retrouver, telles qu'elles sont écrites dans la
+    carte.
+
+    Deux vérifications à la fabrication, dans l'esprit des packs : une étiquette qu'on prétend
+    masquer doit exister dans la carte, et y être UNIQUE — sinon la réponse attendue est ambigüe et
+    la correction automatique recale un élève qui a raison.
+    """
+    etiquettes = []
+    for tag in TOPIC.findall(carte):
+        texte = TOPIC_TEXT.search(tag)
+        identifiant = TOPIC_ID.search(tag)
+        if texte and identifiant:
+            etiquettes.append((int(identifiant.group(1)), html.unescape(texte.group(1))))
+
+    for etiquette in masquees:
+        trouvees = [t for _, t in etiquettes if t == etiquette]
+        assert trouvees, f"« {etiquette} » n'est pas une étiquette de la carte « {title} »"
+        assert len(trouvees) == 1, f"« {etiquette} » paraît {len(trouvees)} fois dans « {title} » : réponse ambigüe"
+    assert masquees, f"« {title} » : une carte sans étiquette masquée n'est pas une question"
+
+    voulues = set(masquees)
+    # Dans l'ordre de LECTURE de la carte : c'est l'ordre des cases numérotées que l'élève voit.
+    zones = [{"id": i, "answer": t} for i, t in etiquettes if t in voulues]
+    return (14, _with(title, question, score, hint, explanation, {
+        "mindmap_xml": carte, "zones": zones, "options": [], "answersType": "text"}))
 
 
 def _with(title, question, score, hint, explanation, custom):

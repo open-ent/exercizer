@@ -137,6 +137,15 @@ public final class PublicCopyData {
 			case AREA_SELECT_IMAGE:
 				return zoneCopyData(data, random);
 
+			case MINDMAP: {
+				// Les étiquettes masquées sont des zones ; la CARTE part masquée elle aussi, sinon la
+				// réponse voyagerait en clair dans la page du visiteur.
+				final JsonObject copy = zoneCopyData(data, random);
+				final Object map = data.getValue("mindmap_xml");
+				if (map != null) copy.put("mindmap_xml", blankMindmapTopics(map.toString(), list(data, "zones")));
+				return copy;
+			}
+
 			default:
 				return new JsonObject();
 		}
@@ -213,6 +222,44 @@ public final class PublicCopyData {
 		final String zones = FILL_ZONE.matcher(html).replaceAll("<fill-zone zone-id=\"$1\"></fill-zone>");
 		return PLACEHOLDER.matcher(zones).replaceAll("");
 	}
+
+	private static final java.util.regex.Pattern MINDMAP_TOPIC = java.util.regex.Pattern.compile(
+			"<topic\\b[^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE);
+	private static final java.util.regex.Pattern TOPIC_ID = java.util.regex.Pattern.compile(
+			"\\bid\\s*=\\s*\"([^\"]*)\"", java.util.regex.Pattern.CASE_INSENSITIVE);
+	private static final java.util.regex.Pattern TOPIC_TEXT = java.util.regex.Pattern.compile(
+			"\\stext\\s*=\\s*\"[^\"]*\"", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * La carte dont les étiquettes masquées sont effacées — jumelle de {@link #blankFillZones} pour
+	 * le type 14, et port à la lettre de {@code frontend/src/mindmap.ts#blankMindmapXml}.
+	 *
+	 * Seul le TEXTE du nœud part : son identifiant et sa place restent, puisque c'est par eux que la
+	 * copie de l'élève se recolle à la carte de l'enseignant à la correction.
+	 */
+	public static String blankMindmapTopics(final String xml, final List<JsonObject> zones) {
+		if (xml == null || xml.isEmpty() || zones.isEmpty()) return xml;
+		final java.util.Set<String> hidden = new java.util.HashSet<String>();
+		for (final JsonObject zone : zones) {
+			final Object id = zone.getValue("id");
+			if (id != null) hidden.add(String.valueOf(id));
+		}
+		final StringBuffer out = new StringBuffer(xml.length());
+		final java.util.regex.Matcher topics = MINDMAP_TOPIC.matcher(xml);
+		while (topics.find()) {
+			final String tag = topics.group();
+			final java.util.regex.Matcher id = TOPIC_ID.matcher(tag);
+			final String replacement = id.find() && hidden.contains(id.group(1))
+					? TOPIC_TEXT.matcher(tag).replaceFirst(" text=\"" + BLANK_LABEL + "\"")
+					: tag;
+			topics.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(replacement));
+		}
+		topics.appendTail(out);
+		return out.toString();
+	}
+
+	/** Ce qui s'affiche à la place d'une étiquette masquée — identique au client. */
+	public static final String BLANK_LABEL = "\u2026";
 
 	/** Les documents joints : leur identité et leur nom, sans propriétaire. */
 	private static JsonArray documents(final JsonArray list) {

@@ -5,6 +5,7 @@ import { GRAIN } from '../../grains';
 import { mediaLabels, playableHtml } from '../../media';
 import { GrainAnswer, GrainCustomCopyData } from '../../types';
 import { ZoneReview } from '../zones/ZoneAnswers';
+import { MindmapReview } from './MindmapFields';
 
 /**
  * L'affichage des réponses d'une copie CORRIGÉE — portage des directives `view*`.
@@ -41,6 +42,8 @@ export function AnswerReview({ grainTypeId, data, correction }: AnswerReviewProp
     case GRAIN.AREA_SELECT:
     case GRAIN.AREA_SELECT_IMAGE:
       return <ZoneReview grainTypeId={grainTypeId} data={data} correction={correction} />;
+    case GRAIN.MINDMAP:
+      return <MindmapReview data={data} correction={correction} />;
     default:
       return null;
   }

@@ -31,6 +31,8 @@ export const GRAIN = {
   AREA_SELECT_IMAGE: 12,
   /** Module SCORM déposé : du contenu exécutable, pas un formulaire. */
   SCORM: 13,
+  /** Carte mentale dont l'enseignant a masqué des étiquettes, que l'élève retrouve. */
+  MINDMAP: 14,
 } as const;
 
 /**
@@ -53,6 +55,14 @@ export const ZONE_TYPES: readonly number[] = [
 /** Un module SCORM : un paquet déposé, joué dans un cadre cloisonné. */
 export const isScorm = (grainTypeId: number): boolean => grainTypeId === GRAIN.SCORM;
 
+/**
+ * Une carte mentale à compléter. Ses étiquettes masquées sont rangées dans `zones`, comme les trous
+ * d'un texte à trous : la correction des zones s'y applique telle quelle. Elle n'est pas pour autant
+ * un type « à zones » — `isZoneType` commande des éditeurs de position sur une image de fond, que la
+ * carte n'a pas.
+ */
+export const isMindmap = (grainTypeId: number): boolean => grainTypeId === GRAIN.MINDMAP;
+
 export const isZoneType = (grainTypeId: number): boolean => ZONE_TYPES.includes(grainTypeId);
 
 /**
@@ -69,6 +79,7 @@ const PREFERRED_ORDER: Record<number, number> = {
   [GRAIN.OPEN_ANSWER]: 60,
   [GRAIN.ASSOCIATION]: 70,
   [GRAIN.ORDER_BY]: 80,
+  [GRAIN.MINDMAP]: 85,
   [GRAIN.TEXT_TO_FILL]: 90,
   [GRAIN.AREA_SELECT]: 100,
   [GRAIN.AREA_SELECT_IMAGE]: 110,
@@ -224,6 +235,9 @@ export function defaultCustomData(grainTypeId: number): GrainCustomData {
       return { zones: [], options: [], answersType: 'text' };
     case GRAIN.AREA_SELECT_IMAGE:
       return { zones: [], options: [] };
+    case GRAIN.MINDMAP:
+      // Même forme que les zones, plus la carte : l'enseignant commence par la saisir.
+      return { mindmap_xml: '', zones: [], options: [], answersType: 'text' };
     default:
       // Réponse ouverte (5) et grains pas encore décidés : rien à régler.
       return {};
@@ -408,7 +422,8 @@ export function convertGrainData(
 
   let lost =
     (fromTypeId === GRAIN.OPEN_ANSWER && !!(custom.starting_answer || custom.model_answer)) ||
-    (isZoneType(fromTypeId) && ((custom.zones?.length ?? 0) > 0 || (custom.options?.length ?? 0) > 0));
+    (isZoneType(fromTypeId) && ((custom.zones?.length ?? 0) > 0 || (custom.options?.length ?? 0) > 0)) ||
+    (isMindmap(fromTypeId) && !!custom.mindmap_xml);
 
   // L'énoncé d'un grain de type 3 vit dans `custom_data`, celui d'une question à plat.
   const common: GrainData = { ...data };

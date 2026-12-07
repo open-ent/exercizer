@@ -82,6 +82,50 @@ public class PublicPracticeTest {
 		assertTrue(html, html.contains("<fill-zone zone-id=\"0\"></fill-zone>"));
 	}
 
+	/**
+	 * Carte mentale : les étiquettes masquées ne doivent pas voyager, NI dans les zones, NI dans la
+	 * carte — c'est ce second endroit qu'on oublie, et il suffit d'un « afficher la source » pour
+	 * y lire la réponse.
+	 */
+	@Test
+	public void mindmapCopyHidesHiddenLabels() {
+		final String map = "<map name=\"Les accords\" theme=\"prism\" version=\"tango\">"
+				+ "<topic central=\"true\" text=\"Les accords\" id=\"1\">"
+				+ "<topic position=\"230,0\" order=\"0\" text=\"Dans le groupe nominal\" id=\"2\">"
+				+ "<topic position=\"470,0\" order=\"0\" text=\"Le déterminant\" id=\"3\"/>"
+				+ "</topic></topic></map>";
+		final JsonObject data = new JsonObject()
+				.put("mindmap_xml", map)
+				.put("answersType", "text")
+				.put("zones", new JsonArray().add(new JsonObject().put("id", 3).put("answer", "Le déterminant")));
+		final JsonObject grain = new JsonObject().put("id", 14).put("grain_type_id", AutomaticCorrection.MINDMAP)
+				.put("grain_data", new JsonObject().put("max_score", 2).put("custom_data", data).encode());
+		final JsonObject copy = PublicCopyData.grain(grain, new Random(5))
+				.getJsonObject("grain_copy_data").getJsonObject("custom_copy_data");
+
+		assertEquals("", copy.getJsonArray("zones").getJsonObject(0).getString("answer"));
+		assertEquals(3, (int) copy.getJsonArray("zones").getJsonObject(0).getInteger("id"));
+		final String served = copy.getString("mindmap_xml");
+		assertFalse(served, served.contains("Le déterminant"));
+		// Le reste de la carte est intact : seule l'étiquette masquée part.
+		assertTrue(served, served.contains("Dans le groupe nominal"));
+		assertTrue(served, served.contains("id=\"3\""));
+	}
+
+	/** Le port Java du masquage rend exactement ce que rend `mindmap.ts#blankMindmapXml`. */
+	@Test
+	public void mindmapBlankingLeavesOtherTopicsAlone() {
+		final String map = "<map><topic central=\"true\" text=\"Racine\" id=\"1\">"
+				+ "<topic text=\"A\" id=\"2\"/><topic text=\"B\" id=\"12\"/></topic></map>";
+		final String blanked = PublicCopyData.blankMindmapTopics(map,
+				java.util.Collections.singletonList(new JsonObject().put("id", 2)));
+		assertTrue(blanked, blanked.contains("text=\"B\""));
+		assertTrue(blanked, blanked.contains("text=\"Racine\""));
+		assertFalse(blanked, blanked.contains("text=\"A\""));
+		// Rien à masquer : la carte revient telle quelle.
+		assertEquals(map, PublicCopyData.blankMindmapTopics(map, java.util.Collections.<JsonObject>emptyList()));
+	}
+
 	@Test
 	public void qcmCopyKeepsChoicesOnly() {
 		final JsonObject data = new JsonObject().put("multipleAnswers", true).put("correct_answer_list", new JsonArray()

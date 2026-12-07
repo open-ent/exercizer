@@ -47,5 +47,17 @@
    "reference": {"model_answer": "x"}, "filled": {"filled_answer": "x"}},
   {"name": "barème fractionnaire, arrondi", "type": 6, "max": 1,
    "reference": {"correct_answer_list": [{"text": "a"}, {"text": "b"}, {"text": "c"}]},
-   "filled": {"filled_answer_list": [{"text": "a"}, {"text": "z"}, {"text": "c"}]}}
+   "filled": {"filled_answer_list": [{"text": "a"}, {"text": "z"}, {"text": "c"}]}},
+  {"name": "carte mentale : une étiquette sur deux retrouvée", "type": 14, "max": 2,
+   "reference": {"mindmap_xml": "<map name=\"Les accords\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Les accords\" id=\"1\" connStyle=\"1\"><topic position=\"230,-130\" order=\"0\" text=\"Dans le groupe nominal\" id=\"2\" connStyle=\"0\"><topic position=\"470,-162\" order=\"0\" text=\"Le déterminant\" id=\"3\"/><topic position=\"470,-130\" order=\"1\" text=\"L&apos;adjectif\" id=\"4\"/></topic><topic position=\"-230,-130\" order=\"1\" text=\"Avec le verbe\" id=\"5\" connStyle=\"0\"><topic position=\"-470,-162\" order=\"0\" text=\"Le sujet\" id=\"6\"/></topic></topic></map>",
+                 "zones": [{"id": 3, "answer": "Le déterminant"}, {"id": 6, "answer": "Le sujet"}], "options": [], "answersType": "text"},
+   "filled": {"zones": [{"id": 3, "answer": "le determinant"}, {"id": 6, "answer": "le verbe"}]}},
+  {"name": "carte mentale : toutes les étiquettes, malgré casse et apostrophe", "type": 14, "max": 3,
+   "reference": {"mindmap_xml": "<map name=\"Les accords\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Les accords\" id=\"1\" connStyle=\"1\"><topic position=\"230,-130\" order=\"0\" text=\"Dans le groupe nominal\" id=\"2\" connStyle=\"0\"><topic position=\"470,-162\" order=\"0\" text=\"Le déterminant\" id=\"3\"/><topic position=\"470,-130\" order=\"1\" text=\"L&apos;adjectif\" id=\"4\"/></topic><topic position=\"-230,-130\" order=\"1\" text=\"Avec le verbe\" id=\"5\" connStyle=\"0\"><topic position=\"-470,-162\" order=\"0\" text=\"Le sujet\" id=\"6\"/></topic></topic></map>",
+                 "zones": [{"id": 4, "answer": "L’adjectif"}, {"id": 6, "answer": "Le sujet"}], "options": [], "answersType": "text"},
+   "filled": {"zones": [{"id": 4, "answer": " l'ADJECTIF "}, {"id": 6, "answer": "le sujet"}]}},
+  {"name": "carte mentale : une case laissée vide est fausse", "type": 14, "max": 2,
+   "reference": {"mindmap_xml": "<map name=\"Les accords\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Les accords\" id=\"1\" connStyle=\"1\"><topic position=\"230,-130\" order=\"0\" text=\"Dans le groupe nominal\" id=\"2\" connStyle=\"0\"><topic position=\"470,-162\" order=\"0\" text=\"Le déterminant\" id=\"3\"/><topic position=\"470,-130\" order=\"1\" text=\"L&apos;adjectif\" id=\"4\"/></topic><topic position=\"-230,-130\" order=\"1\" text=\"Avec le verbe\" id=\"5\" connStyle=\"0\"><topic position=\"-470,-162\" order=\"0\" text=\"Le sujet\" id=\"6\"/></topic></topic></map>",
+                 "zones": [{"id": 3, "answer": "Le déterminant"}, {"id": 6, "answer": "Le sujet"}], "options": [], "answersType": "text"},
+   "filled": {"zones": [{"id": 3, "answer": ""}, {"id": 6, "answer": "Le sujet"}]}}
 ]

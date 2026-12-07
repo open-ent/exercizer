@@ -38,6 +38,7 @@ public final class AutomaticCorrection {
 	public static final int AREA_SELECT = 11;
 	public static final int AREA_SELECT_IMAGE = 12;
 	public static final int SCORM = 13;
+	public static final int MINDMAP = 14;
 
 	/** Les apostrophes typographiques ’ ‘ ʼ, comptées comme l'apostrophe du clavier. */
 	private static final Pattern APOSTROPHES = Pattern.compile("[’‘ʼ]");
@@ -77,7 +78,8 @@ public final class AutomaticCorrection {
 
 	/** Le type de grain a-t-il une correction automatique ? */
 	public static boolean isAutoCorrected(final int grainTypeId) {
-		return grainTypeId >= SIMPLE_ANSWER && grainTypeId <= AREA_SELECT_IMAGE && grainTypeId != OPEN_ANSWER;
+		return (grainTypeId >= SIMPLE_ANSWER && grainTypeId <= AREA_SELECT_IMAGE && grainTypeId != OPEN_ANSWER)
+				|| grainTypeId == MINDMAP;
 	}
 
 	/**
@@ -101,6 +103,8 @@ public final class AutomaticCorrection {
 			case TEXT_TO_FILL:
 			case AREA_SELECT:
 			case AREA_SELECT_IMAGE:
+			// Carte mentale : ses étiquettes masquées SONT des zones (cf. frontend/src/mindmap.ts).
+			case MINDMAP:
 				return zones(maxScore, reference, filled);
 			default:
 				return empty();

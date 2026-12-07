@@ -1204,5 +1204,22 @@
   "exercizer.notice.report.schoolbook_one": "Carnet de liaison : [[count]] mot envoyé.",
   "exercizer.notice.report.schoolbook_other": "Carnet de liaison : [[count]] mots envoyés.",
   "exercizer.notice.report.schoolbook.failed": "Carnet de liaison : le mot aux parents n'a pas pu être envoyé.",
-  "exercizer.notice.report.schoolbook.orphans": "Sans parent rattaché, donc sans mot : [[names]]."
+  "exercizer.notice.report.schoolbook.orphans": "Sans parent rattaché, donc sans mot : [[names]].",
+  "exercizer.grain.type.mindmap": "Carte mentale",
+  "exercizer.grain.mindmap.info": "Écrivez le plan de la carte, puis cliquez les étiquettes que l’élève devra retrouver. La correction compare ce qu’il écrit à l’étiquette, sans tenir compte de la casse ni des accents.",
+  "exercizer.grain.mindmap.outline": "Plan de la carte",
+  "exercizer.grain.mindmap.outline.help": "Une ligne par étiquette. Deux espaces de plus au début de la ligne pour descendre d’un niveau. La première ligne est le centre de la carte.",
+  "exercizer.grain.mindmap.outline.placeholder": "Les accords\n  Dans le groupe nominal\n    Le déterminant\n    L’adjectif\n  Avec le verbe\n    Le sujet",
+  "exercizer.grain.mindmap.paste": "Partir d’une carte existante",
+  "exercizer.grain.mindmap.paste.label": "Carte au format Wisemapping (XML)",
+  "exercizer.grain.mindmap.paste.help": "Collez ici le contenu exporté depuis la Carte mentale (format WXML). Le plan et l’aperçu s’en déduisent ; les étiquettes à compléter sont à choisir ensuite.",
+  "exercizer.grain.mindmap.paste.apply": "Reprendre cette carte",
+  "exercizer.grain.mindmap.paste.error": "Ce contenu ne décrit aucune carte : vérifiez que vous avez collé un export au format WXML.",
+  "exercizer.grain.mindmap.blanks": "Étiquettes à compléter",
+  "exercizer.grain.mindmap.blanks.help": "Cliquez une étiquette pour la masquer ; cliquez-la de nouveau pour la rendre. Les cases sont numérotées dans l’ordre de lecture de la carte.",
+  "exercizer.grain.mindmap.blanks.none": "Aucune étiquette n’est masquée : le sujet ne pourra pas être distribué tant que l’élève n’a rien à compléter.",
+  "exercizer.grain.mindmap.preview": "Aperçu de la carte",
+  "exercizer.grain.mindmap.view": "Carte mentale",
+  "exercizer.grain.mindmap.answer": "Case [[rank]]",
+  "exercizer.grain.mindmap.missing": "La carte de cette question est introuvable."
 }

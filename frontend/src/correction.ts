@@ -90,6 +90,10 @@ export function automaticCorrection(
     case GRAIN.TEXT_TO_FILL:
     case GRAIN.AREA_SELECT:
     case GRAIN.AREA_SELECT_IMAGE:
+    // Carte mentale : ses étiquettes masquées SONT des zones (cf. `mindmap.ts`), rangées dans le
+    // même ordre dans le grain et dans la copie. La correction est donc celle des zones, sans une
+    // ligne de plus — c'est tout l'intérêt d'avoir repris leur forme.
+    case GRAIN.MINDMAP:
       return correctZones(maxScore, reference, filled);
     default:
       // Énoncé (3) et réponse ouverte (5) : rien à corriger automatiquement.

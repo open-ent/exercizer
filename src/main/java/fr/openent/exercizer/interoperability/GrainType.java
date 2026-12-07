@@ -28,6 +28,13 @@ public final class GrainType {
     public static final long AREA_SELECT = 11L;
     /** Zones d'images sur une image : chaque zone attend l'adresse d'une vignette. */
     public static final long AREA_SELECT_IMAGE = 12L;
+    /** Module SCORM déposé : du contenu exécutable, qui ne voyage pas sans son paquet. */
+    public static final long SCORM = 13L;
+    /**
+     * Carte mentale à compléter : {@code custom_data.mindmap_xml} (format Wisemapping) et les
+     * étiquettes masquées dans {@code zones}, comme un texte à trous.
+     */
+    public static final long MINDMAP = 14L;
 
     private GrainType() {
     }

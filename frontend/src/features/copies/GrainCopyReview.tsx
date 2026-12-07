@@ -6,6 +6,8 @@ import { AutomaticCorrection, formatScore } from '../../correction';
 import { GRAIN, isZoneType, sanitizeScore } from '../../grains';
 import { mediaLabels, playableHtml } from '../../media';
 import { GrainCopy, GrainScheduled } from '../../types';
+import { parseMindmap } from '../../mindmap';
+import { MindmapView } from '../grains/MindmapView';
 import { ZoneReview } from '../zones/ZoneAnswers';
 import { AnswerReview } from './AnswerReview';
 import { GrainCopyDocuments, GrainCopyHeader, GrainCopyStatement } from './GrainCopyHeader';
@@ -197,6 +199,19 @@ export function ExpectedAnswers({
       <section className="mt-8">
         <p className="form-label mb-4">{t('exercizer.grain.correction')}</p>
         <ZoneReview grainTypeId={grainTypeId} data={data} />
+      </section>
+    );
+  }
+
+  // Carte mentale : le corrigé, c'est la carte ENTIÈRE, étiquettes en place. La redessiner vaut
+  // mieux que lister les étiquettes attendues : c'est leur place dans la carte qu'on apprend.
+  if (grainTypeId === GRAIN.MINDMAP) {
+    const root = parseMindmap(data.mindmap_xml);
+    if (!root) return null;
+    return (
+      <section className="mt-8">
+        <p className="form-label mb-4">{t('exercizer.grain.correction')}</p>
+        <MindmapView root={root} title={t('exercizer.grain.mindmap.view')} />
       </section>
     );
   }

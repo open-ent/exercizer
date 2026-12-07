@@ -77,6 +77,7 @@ const AUTO_CORRECTED: readonly number[] = [
   GRAIN.TEXT_TO_FILL,
   GRAIN.AREA_SELECT,
   GRAIN.AREA_SELECT_IMAGE,
+  GRAIN.MINDMAP,
 ];
 
 export const canCheckInstantly = (grainTypeId: number): boolean => AUTO_CORRECTED.includes(grainTypeId);

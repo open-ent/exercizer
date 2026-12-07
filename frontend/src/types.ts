@@ -652,6 +652,12 @@ export interface GrainCustomData {
   /** Type 13 (SCORM) : le paquet déposé et la version qu'il déclare. */
   packageId?: number;
   scormVersion?: string;
+  /**
+   * Type 14 (carte mentale) : la carte, en XML Wisemapping — le format du module mindmap et celui
+   * des packs pédagogiques. Les étiquettes à retrouver sont dans `zones`, comme les trous d'un
+   * texte à trous : c'est ce qui donne au type sa correction automatique sans règle nouvelle.
+   */
+  mindmap_xml?: string;
   options?: string[];
   answersType?: string;
   htmlContent?: string;
@@ -704,6 +710,11 @@ export interface GrainCustomCopyData {
   /** Type 13 (SCORM) : le paquet déposé, recopié du grain distribué pour que l'élève le joue. */
   packageId?: number;
   scormVersion?: string;
+  /**
+   * Type 14 : la carte, étiquettes masquées comprises. Elle est recopiée MASQUÉE dans la copie
+   * (cf. `mindmap.ts#blankMindmapXml`) : la réponse ne part jamais au navigateur de l'élève.
+   */
+  mindmap_xml?: string;
   options?: string[];
   answersType?: string;
   htmlContent?: string;

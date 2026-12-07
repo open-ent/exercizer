@@ -277,3 +277,74 @@
 .exercizer-plan-row:focus-within .exercizer-plan-moves {
   opacity: 1;
 }
+
+/* Carte mentale (type 14). Le dessin est un SVG rendu par `features/grains/MindmapView` ; seules
+   les couleurs et les états vivent ici, pris aux jetons du thème comme le reste du module.
+   La carte peut être plus large que la colonne : on la laisse défiler plutôt que la réduire, un
+   texte de 13 px mis à l'échelle devenant illisible. */
+.exercizer-mindmap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.exercizer-mindmap-link {
+  fill: none;
+  stroke: var(--openent-gray-500, var(--openent-gray-400));
+  stroke-width: 1.5;
+}
+.exercizer-mindmap-box {
+  fill: var(--openent-white);
+  stroke: var(--openent-gray-400);
+  stroke-width: 1.5;
+}
+.exercizer-mindmap-box.is-root {
+  fill: var(--openent-primary);
+  stroke: var(--openent-primary);
+}
+.exercizer-mindmap-box.is-branch {
+  fill: var(--openent-primary-200, var(--openent-gray-200));
+  stroke: var(--openent-primary);
+}
+/* Une étiquette masquée : un trait discontinu, qui dit « à compléter » sans la couleur seule. */
+.exercizer-mindmap-box.is-blank {
+  fill: var(--openent-gray-200);
+  stroke: var(--openent-gray-700);
+  stroke-dasharray: 4 3;
+}
+.exercizer-mindmap-box.is-selected {
+  stroke: var(--openent-primary);
+  stroke-width: 2.5;
+}
+.exercizer-mindmap-box.is-right {
+  fill: var(--openent-success-200, var(--openent-gray-200));
+  stroke: var(--openent-success);
+  stroke-dasharray: none;
+}
+.exercizer-mindmap-box.is-wrong {
+  fill: var(--openent-danger-200, var(--openent-gray-200));
+  stroke: var(--openent-danger);
+  stroke-dasharray: none;
+}
+.exercizer-mindmap-box.is-clickable {
+  cursor: pointer;
+}
+.exercizer-mindmap-text {
+  font-size: 1.3rem;
+  fill: var(--openent-gray-800, var(--openent-gray-700));
+}
+.exercizer-mindmap-text.is-root {
+  fill: var(--openent-white);
+  font-weight: bold;
+}
+/* Le numéro de la case : c'est lui qui relie le dessin au champ de saisie. */
+.exercizer-mindmap-rank {
+  font-size: 1.2rem;
+  font-weight: bold;
+  fill: var(--openent-gray-700);
+}
+.exercizer-mindmap-target:focus-visible {
+  outline: 0.2rem solid var(--openent-primary);
+  outline-offset: 0.2rem;
+}
+.exercizer-mindmap-answers {
+  max-width: 48rem;
+}
