@@ -43,6 +43,8 @@
         <openentInteroperabilityVersion>1.5.0</openentInteroperabilityVersion>
         <junitVersion>4.13.2</junitVersion>
         <explorerVersion>2.5.9</explorerVersion>
+        <!-- Celle qu'apporte org.entcore:common par jackson-databind. -->
+        <jacksonVersion>2.22.4</jacksonVersion>
     </properties>
 
     <dependencies>
@@ -50,6 +52,19 @@
             <groupId>io.vertx</groupId>
             <artifactId>vertx-core</artifactId>
             <version>${vertxVersion}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!--
+            vertx-core apporte jackson-core 2.16.1, org.entcore:common jackson-databind 2.22.4 :
+            Maven garde le plus proche (2.16.1), la paire est dépareillée et la première
+            manipulation de JsonObject lève NoSuchMethodError (JsonParser.getNumberTypeFP, apparu
+            après 2.16). On réaligne jackson-core sur le databind ; la plateforme le fournit à
+            l'exécution, d'où `provided` : le jar du module n'embarque rien de plus.
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jacksonVersion}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
