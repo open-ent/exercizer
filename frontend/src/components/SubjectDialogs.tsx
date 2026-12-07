@@ -32,6 +32,7 @@ import {
 } from '../api';
 import { isClassified } from '../catalog';
 import { WORKFLOW } from '../rights';
+import { htmlToText } from '../packageImport';
 import { parseTimeLimit, splitTimeLimit, timeLimitOf } from '../timeLimit';
 import { Classification, Subject } from '../types';
 import {
@@ -430,7 +431,9 @@ export function SubjectPropertiesDialog({
   const id = useId();
   const [fields, setFields] = useState<SubjectFieldValues>({
     title: subject.title ?? '',
-    description: subject.description ?? '',
+    // Le champ est une zone de texte : une description en HTML (celle d'un sujet de pack) y
+    // paraîtrait avec ses balises, et partirait telle quelle à l'enregistrement.
+    description: htmlToText(subject.description),
     picture: subject.picture ?? '',
     large_display: !!subject.large_display,
     ...(() => {

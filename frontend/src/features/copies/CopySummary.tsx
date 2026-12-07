@@ -61,7 +61,11 @@ export function CopySummary({ summary }: { summary: Summary }) {
               {t('exercizer.summary.make')} : <strong>{summary.durationMinutes} {t('exercizer.minute')}</strong>
             </p>
           )}
-          {summary.description && <p className="mt-16" data-summary-description>{summary.description}</p>}
+          {summary.description && (
+            <p className="mt-16" style={{ whiteSpace: 'pre-line' }} data-summary-description>
+              {summary.description}
+            </p>
+          )}
         </>
       )}
     </article>

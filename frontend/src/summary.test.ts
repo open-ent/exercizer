@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
 import { copySummary, startsOnSummary } from './summary';
@@ -25,6 +26,15 @@ describe('copySummary', () => {
   it('date d’ouverture à venir seulement', () => {
     expect(copySummary({ ...base, begin_date: '2026-10-25T08:00:00' }, {}, now).futureStart).toBe('2026-10-25T08:00:00');
     expect(copySummary({ ...base, begin_date: '2026-10-20T08:00:00' }, {}, now).futureStart).toBeNull();
+  });
+  it('description d’un sujet de pack en HTML : le texte seul, sans balises', () => {
+    expect(copySummary({ ...base, description: '<p>Nommer six régions.</p>' }, {}, now).description).toBe(
+      'Nommer six régions.',
+    );
+    expect(copySummary({ ...base, description: '<p>Un</p><p>Deux &amp; trois</p>' }, {}, now).description).toBe(
+      'Un\nDeux & trois',
+    );
+    expect(copySummary({ ...base, description: 'Déjà du texte < 3' }, {}, now).description).toBe('Déjà du texte < 3');
   });
   it('temps limité : celui du sujet, plus la prolongation de l’élève', () => {
     expect(copySummary({ ...base }, {}, now).timeLimitSeconds).toBeNull();

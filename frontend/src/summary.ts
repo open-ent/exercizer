@@ -1,3 +1,4 @@
+import { htmlToText } from './packageImport';
 import { allowedSeconds, timeLimitOf } from './timeLimit';
 import type { SubjectCopy, SubjectScheduled } from './types';
 
@@ -40,7 +41,9 @@ export function copySummary(
     randomOrder: !!scheduled.random_display,
     durationMinutes: Number.isFinite(duration) && duration > 0 ? duration : null,
     timeLimitSeconds: limit === null ? null : allowedSeconds(limit, copy.extra_time_minutes),
-    description: scheduled.description ?? '',
+    // La description d'un sujet interactif se saisit en texte, mais un pack ou un paquet importé
+    // peut l'avoir écrite en HTML : sans cela, l'élève lisait « <p>…</p> ».
+    description: htmlToText(scheduled.description),
   };
 }
 
