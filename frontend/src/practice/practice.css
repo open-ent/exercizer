@@ -73,6 +73,8 @@
 .ps-site .ps-a-violet { --a: #7446c9; --a-soft: #f0e9fd; }
 .ps-site .ps-a-teal   { --a: #0f8282; --a-soft: #dcf4f2; }
 .ps-site .ps-a-slate  { --a: #4a5568; --a-soft: #edf0f4; }
+.ps-site .ps-a-rose   { --a: #c2417a; --a-soft: #fde8f1; }
+.ps-site .ps-a-sky    { --a: #1f7fb8; --a-soft: #e3f1fb; }
 .ps-site .ps-g-maternelle  { --g: #c2417a; --g-soft: #fde8f1; }
 .ps-site .ps-g-elementaire { --g: #b26b00; --g-soft: #fff2d9; }
 .ps-site .ps-g-college     { --g: #2f45c5; --g-soft: #eceffd; }
@@ -1004,6 +1006,23 @@
   box-shadow: var(--ps-shadow-hover);
   text-decoration: none;
 }
+/* Carte illustrée : la vignette du pack en bandeau 2:1, le filet de matière passe dessous */
+.ps-site .ps-card--cover {
+  overflow: hidden;
+  padding-top: 0;
+  border-left-width: 1px;
+}
+.ps-site .ps-card__cover {
+  display: block;
+  width: calc(100% + 36px);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  margin: 0 -18px 14px;
+  object-fit: cover;
+  border-bottom: 4px solid var(--a);
+  background: var(--a-soft);
+}
 .ps-site .ps-card__kicker {
   display: flex;
   align-items: center;
@@ -1063,6 +1082,17 @@
 /* Page exercice */
 .ps-site .ps-head--exercise {
   padding-bottom: 28px;
+}
+.ps-site .ps-head--cover .ps-head__grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+}
+.ps-site .ps-head__cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--ps-radius);
+  box-shadow: var(--ps-shadow);
 }
 .ps-site .ps-notion {
   display: flex;
@@ -1297,6 +1327,15 @@
   }
   .ps-site .ps-art {
     display: none;
+  }
+  .ps-site .ps-head--cover .ps-head__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ps-site .ps-head__cover {
+    order: -1;
+    max-width: 420px;
+    aspect-ratio: 2 / 1;
+    object-fit: cover;
   }
   .ps-site .ps-toc,
   .ps-site .ps-aside {

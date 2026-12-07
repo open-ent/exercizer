@@ -69,8 +69,15 @@ public class PublicCatalogController extends ControllerHelper {
 		this.storage = storage;
 	}
 
+	/**
+	 * Le bloc {@code public-catalog}, sans ses valeurs nulles : la configuration générée écrit
+	 * {@code "ent-url": null} pour une variable absente, et {@code getString(clé, défaut)} rend alors
+	 * {@code null}, pas le défaut.
+	 */
 	private JsonObject publicConfig() {
-		return config.getJsonObject("public-catalog", new JsonObject());
+		final JsonObject block = config.getJsonObject("public-catalog", new JsonObject()).copy();
+		block.getMap().values().removeIf(java.util.Objects::isNull);
+		return block;
 	}
 
 	private boolean enabled() {
@@ -642,7 +649,7 @@ public class PublicCatalogController extends ControllerHelper {
 	 * Ce qu'on montre d'un sujet hors connexion : ni l'identité de son auteur (le catalogue la montre aux
 	 * enseignants, pas au monde), ni ses partages.
 	 */
-	static JsonObject publicSubject(final JsonObject subject) {
+	public static JsonObject publicSubject(final JsonObject subject) {
 		final JsonObject result = new JsonObject();
 		for (final String key : new String[]{"id", "title", "description", "picture", "max_score", "type",
 				"large_display", "question_count", "level_ids", "discipline_ids", "alignments", "modified"}) {
@@ -654,6 +661,8 @@ public class PublicCatalogController extends ControllerHelper {
 		if (result.getValue("picture") instanceof String) {
 			result.put("picture", PublicCopyData.publicMedia(result.getString("picture")));
 		}
+		final String pack = fr.openent.exercizer.practice.Vignettes.pack(subject.getString("pack_global_id"));
+		if (!pack.isEmpty()) result.put("pack", pack);
 		return result;
 	}
 

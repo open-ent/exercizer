@@ -48,7 +48,7 @@
     </header>
 
     <main id="contenu" class="ps-main">
-      <section class="ps-head ps-g-{{group}}{{#isHome}} ps-head--hero{{/isHome}}{{#isExercise}} ps-head--exercise{{/isExercise}}">
+      <section class="ps-head ps-g-{{group}}{{#isHome}} ps-head--hero{{/isHome}}{{#isExercise}} ps-head--exercise{{#hasCover}} ps-head--cover{{/hasCover}}{{/isExercise}}">
         <div class="ps-wrap ps-head__grid">
           <div class="ps-head__main">
             {{#hasBreadcrumb}}
@@ -129,6 +129,10 @@
             </nav>
             {{/hasSiblings}}
           </div>
+
+          {{#isExercise}}{{#hasCover}}
+          <img class="ps-head__cover" src="{{cover}}" alt="" width="640" height="360" decoding="async" />
+          {{/hasCover}}{{/isExercise}}
 
           {{#isHome}}
           <div class="ps-art" aria-hidden="true">
@@ -270,7 +274,8 @@
               <ul class="ps-cards">
                 {{#cards}}
                 <li>
-                  <a class="ps-card ps-a-{{accent}}" href="{{url}}">
+                  <a class="ps-card ps-a-{{accent}}{{#hasCover}} ps-card--cover{{/hasCover}}" href="{{url}}">
+                    {{#hasCover}}<img class="ps-card__cover" src="{{cover}}" alt="" width="640" height="360" loading="lazy" decoding="async" />{{/hasCover}}
                     <span class="ps-card__title">{{title}}</span>
                     {{#hasNotion}}<span class="ps-card__notion">{{notion}}</span>{{/hasNotion}}
                     {{^hasNotion}}{{#hasSummary}}<span class="ps-card__notion">{{summary}}</span>{{/hasSummary}}{{/hasNotion}}
@@ -302,7 +307,8 @@
           <ul class="ps-cards ps-cards--wide">
             {{#cards}}
             <li>
-              <a class="ps-card ps-a-{{accent}}" href="{{url}}">
+              <a class="ps-card ps-a-{{accent}}{{#hasCover}} ps-card--cover{{/hasCover}}" href="{{url}}">
+                {{#hasCover}}<img class="ps-card__cover" src="{{cover}}" alt="" width="640" height="360" loading="lazy" decoding="async" />{{/hasCover}}
                 <span class="ps-card__kicker"><span class="ps-mono ps-mono--sm ps-a-{{accent}}" aria-hidden="true">{{monogram}}</span>{{levels}} · {{discipline}}</span>
                 <span class="ps-card__title">{{title}}</span>
                 {{#hasNotion}}<span class="ps-card__notion">{{notion}}</span>{{/hasNotion}}

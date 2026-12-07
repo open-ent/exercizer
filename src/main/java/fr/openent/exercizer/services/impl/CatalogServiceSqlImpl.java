@@ -75,7 +75,7 @@ public class CatalogServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
             values.add(limit).add(offset);
 
             final String query = "SELECT s.id, s.title, s.description, s.picture, s.max_score, s.type, s.owner, s.owner_username, " +
-                    "s.authors_contributors, s.created, s.modified, " +
+                    "s.authors_contributors, s.created, s.modified, s.pack_global_id, " +
                     "(SELECT count(*) FROM " + S + "grain AS g WHERE g.subject_id = s.id AND g.grain_type_id > 3) AS question_count, " +
                     classificationColumns(programmes) + ", " + CatalogSql.usageColumns() + ", count(*) OVER () AS total " +
                     "FROM " + S + "subject AS s" + where +

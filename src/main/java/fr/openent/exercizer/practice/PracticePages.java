@@ -48,6 +48,8 @@ public final class PracticePages {
 		ACCENTS.put("SCIENCES_TECHNO", new String[]{"teal", "ST"});
 		ACCENTS.put("EMC", new String[]{"amber", "EMC"});
 		ACCENTS.put("LANGUES_VIVANTES", new String[]{"violet", "LV"});
+		ACCENTS.put("ARTS_PLASTIQUES", new String[]{"rose", "AP"});
+		ACCENTS.put("EDUCATION_MUSICALE", new String[]{"sky", "Mu"});
 	}
 
 	private PracticePages() {}
@@ -338,6 +340,8 @@ public final class PracticePages {
 				.put("learningResourceType", "Exercice autocorrigé")
 				.put("numberOfQuestions", count);
 		if (level != null) quiz.put("educationalLevel", level.label);
+		final String cover = entry == null ? "" : entry.cover;
+		if (!cover.isEmpty()) quiz.put("image", origin + cover);
 		if (discipline != null) quiz.put("about", discipline.longLabel);
 		final JsonArray alignments = subject.getJsonArray("alignments", new JsonArray());
 		if (!alignments.isEmpty()) {
@@ -363,7 +367,10 @@ public final class PracticePages {
 				.put("hasSummary", !summary.isEmpty())
 				.put("chips", chips)
 				.put("questions", questions)
-				.put("group", level == null ? "" : level.group);
+				.put("group", level == null ? "" : level.group)
+				.put("cover", cover)
+				.put("hasCover", !cover.isEmpty());
+		// Pas d'og:image : les aperçus de partage n'acceptent pas le SVG, l'image générique du site reste.
 		if (entry != null && !entry.notion.isEmpty()) {
 			params.put("notion", entry.notion).put("hasNotion", true)
 					.put("domain", domainOf(entry)).put("hasDomain", !entry.domain.isEmpty());
@@ -527,7 +534,9 @@ public final class PracticePages {
 				.put("hasNotion", !e.notion.isEmpty())
 				.put("levels", String.join(" · ", levels))
 				.put("discipline", discipline == null ? "" : discipline.label)
-				.put("questions", e.questions > 0 ? plural(e.questions, "question", "questions") : "");
+				.put("questions", e.questions > 0 ? plural(e.questions, "question", "questions") : "")
+				.put("cover", e.cover)
+				.put("hasCover", !e.cover.isEmpty());
 		if (discipline != null) accent(card, discipline);
 		else card.put("accent", "slate").put("monogram", "Ex");
 		return card;

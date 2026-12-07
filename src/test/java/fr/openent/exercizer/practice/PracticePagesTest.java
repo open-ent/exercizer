@@ -181,6 +181,42 @@ public class PracticePagesTest {
 	}
 
 	@Test
+	public void packVignetteIllustratesCardsAndExercisePage() throws IOException {
+		// Le dossier du pack se lit dans l'identifiant global de la ressource.
+		assertEquals("6e-recits-de-creation",
+				Vignettes.pack("urn:oeip:1.1:resource:ent-scolaire.fr:6e-recits-de-creation.exercices-genese"));
+		assertEquals("", Vignettes.pack("urn:openent:pack:6e-recits-de-creation"));
+		assertEquals("", Vignettes.pack(null));
+		// Seul un pack dont la vignette est publiée en reçoit une.
+		assertEquals("/exercizer/public/assets/img/packs/6e-recits-de-creation.svg", Vignettes.url("6e-recits-de-creation"));
+		assertEquals("", Vignettes.url("pack-sans-vignette"));
+
+		final JsonArray subjects = new JsonArray()
+				.add(subject(4, "Ajouter des fractions", 2, 11, "o1").put("pack", "6e-recits-de-creation"))
+				.add(subject(3, "Construire des triangles", 2, 11, "o2").put("pack", "pack-sans-vignette"));
+		final SiteIndex index = SiteIndex.build(subjects, REFERENTIAL, TREE);
+		final String discipline = render(PracticePages.discipline(CONFIG, "https://e", index, index.level("5e"),
+				index.discipline("mathematiques")));
+		assertTrue(discipline, discipline.contains("<img class=\"ps-card__cover\" src=\"/exercizer/public/assets/img/packs/6e-recits-de-creation.svg\""));
+		assertEquals(discipline, 1, discipline.split("ps-card__cover").length - 1);
+
+		final String exercise = render(PracticePages.exercise(CONFIG, "https://e", index, subjects.getJsonObject(0), new JsonArray()));
+		assertTrue(exercise, exercise.contains("\"image\":\"https://e/exercizer/public/assets/img/packs/6e-recits-de-creation.svg\""));
+		assertFalse(exercise, exercise.contains("og:image\" content=\"https://e/exercizer/public/assets/img/packs/"));
+		assertTrue(exercise, exercise.contains("class=\"ps-head__cover\""));
+		final String plain = render(PracticePages.exercise(CONFIG, "https://e", index, subjects.getJsonObject(1), new JsonArray()));
+		assertFalse(plain, plain.contains("ps-head__cover"));
+	}
+
+	@Test
+	public void publicSubjectExposesThePackFolderOnly() {
+		final JsonObject subject = fr.openent.exercizer.controllers.PublicCatalogController.publicSubject(new JsonObject()
+				.put("id", 1).put("pack_global_id", "urn:oeip:1.1:resource:ent-scolaire.fr:6e-lexique.exercices-familles"));
+		assertEquals("6e-lexique", subject.getString("pack"));
+		assertFalse(subject.containsKey("pack_global_id"));
+	}
+
+	@Test
 	public void workspaceDocumentsGoThroughThePublicMediaRoute() {
 		final String id = "7cd482aa-b2d0-47dc-9593-ee6e88e42dd4";
 		assertEquals("<img src=\"/exercizer/practice/media/" + id + "\">",

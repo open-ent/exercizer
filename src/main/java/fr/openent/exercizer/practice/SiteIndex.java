@@ -77,10 +77,12 @@ public final class SiteIndex {
 		/** Ordre du programme : l'exercice se range là où sa notion apparaît. */
 		public final String order;
 		public final String modified;
+		/** La vignette illustrée du pack d'origine, ou vide (cf. {@link Vignettes}). */
+		public final String cover;
 
 		Entry(final long id, final String title, final String summary, final int questions, final List<Long> levels,
 			  final List<Long> disciplines, final String domain, final String theme, final String notion,
-			  final String order, final String modified) {
+			  final String order, final String modified, final String cover) {
 			this.id = id;
 			this.title = title;
 			this.slug = slug(title);
@@ -93,6 +95,7 @@ public final class SiteIndex {
 			this.notion = notion;
 			this.order = order;
 			this.modified = modified;
+			this.cover = cover;
 		}
 	}
 
@@ -229,7 +232,7 @@ public final class SiteIndex {
 				summary.startsWith(title) ? "" : summary,
 				subject.getInteger("question_count", 0), ids(subject.getJsonArray("level_ids")),
 				ids(subject.getJsonArray("discipline_ids")), domain, theme, notion, order,
-				subject.getString("modified", ""));
+				subject.getString("modified", ""), Vignettes.url(subject.getString("pack")));
 	}
 
 	// ── Requêtes ────────────────────────────────────────────────────────────────
