@@ -147,9 +147,36 @@ public final class PublicCopyData {
 				return copy;
 			}
 
+			case GEOLOCATE:
+				return geolocateCopyData(data);
+
 			default:
 				return new JsonObject();
 		}
+	}
+
+	/**
+	 * Type 15 : la carte, son cadre et les NOMS des lieux — jamais leurs coordonnées, qui donneraient la
+	 * réponse dans la page. Port de {@code frontend/src/geolocate.ts#blankGeolocate}.
+	 */
+	static JsonObject geolocateCopyData(final JsonObject data) {
+		final JsonArray places = new JsonArray();
+		for (final JsonObject place : list(data, "places")) {
+			places.add(new JsonObject().put("id", place.getValue("id")).put("name", orEmpty(string(place, "name"))));
+		}
+		final JsonObject copy = new JsonObject()
+				.put("places", places)
+				.put("km_zero", AutomaticCorrection.kmZero(data.getValue("km_zero")))
+				.put("answers", new JsonArray());
+		if (data.getValue("map") instanceof JsonObject) {
+			final JsonObject map = data.getJsonObject("map");
+			final JsonObject safe = new JsonObject();
+			putIfPresent(safe, "base", map.getValue("base"));
+			putIfPresent(safe, "bbox", map.getValue("bbox"));
+			copy.put("map", safe);
+		}
+		putIfPresent(copy, "_guideImage", data.getValue("_guideImage"));
+		return copy;
 	}
 
 	private static JsonObject association(final List<JsonObject> answers, final boolean showLeftColumn,

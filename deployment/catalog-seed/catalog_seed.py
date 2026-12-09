@@ -114,6 +114,45 @@ def carte_mentale(title, question, carte, masquees, score=2, hint=None, explanat
         "mindmap_xml": carte, "zones": zones, "options": [], "answersType": "text"}))
 
 
+# Fonds livrés par exercizer (frontend/src/geolocate.ts#BASE_MAPS), cadre [ouest, sud, est, nord].
+FONDS_CARTE = {
+    "france": (-5.4, 41.25, 9.9, 51.25),
+    "europe": (-25.0, 34.0, 45.0, 72.0),
+    "monde": (-180.0, -60.0, 180.0, 85.0),
+}
+
+
+def localiser(title, question, lieux, fond="france", km_zero=300, score=2, image=None, cadre=None,
+              hint=None, explanation=None):
+    """Localiser sur une carte (type 15) : l'élève pose chaque nom sur une carte muette ; la note décroît
+    avec le TOTAL des km d'écart (pleine à 0 km, nulle à `km_zero` d'écart moyen par lieu).
+
+    `lieux` : [(nom, lon, lat)]. La carte est un fond livré par le module (`fond` : france, europe,
+    monde) ou une image du pack (`image` : « oeip-pack:<clé> ») en plate carrée, avec son `cadre`
+    (ouest, sud, est, nord).
+
+    Vérifié à la fabrication : des lieux, des noms uniques (casse ignorée), chaque lieu DANS le cadre —
+    sinon l'élève ne pourrait pas l'atteindre et la note serait faussée d'office.
+    """
+    if image:
+        assert cadre and len(cadre) == 4 and cadre[0] < cadre[2] and cadre[1] < cadre[3], f"« {title} » : cadre invalide"
+        carte, bbox = {"base": None, "bbox": list(cadre)}, cadre
+    else:
+        assert fond in FONDS_CARTE, f"« {title} » : fond inconnu {fond}"
+        carte, bbox = {"base": fond}, FONDS_CARTE[fond]
+    assert lieux, f"« {title} » : aucun lieu à localiser"
+    noms = [n.strip().lower() for n, _, _ in lieux]
+    assert len(set(noms)) == len(noms), f"« {title} » : nom en double"
+    for nom, lon, lat in lieux:
+        assert bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3], f"« {title} » : {nom} hors de la carte"
+    assert km_zero > 0
+    custom = {"map": carte, "km_zero": km_zero,
+              "places": [{"id": i, "name": n, "lon": lon, "lat": lat} for i, (n, lon, lat) in enumerate(lieux)]}
+    if image:
+        custom["_guideImage"] = image
+    return (15, _with(title, question, score, hint, explanation, custom))
+
+
 def _with(title, question, score, hint, explanation, custom):
     data = {"title": title, "max_score": score, "statement": f"<p>{question}</p>", "custom_data": custom}
     if hint:

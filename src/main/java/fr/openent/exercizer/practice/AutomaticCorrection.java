@@ -39,6 +39,13 @@ public final class AutomaticCorrection {
 	public static final int AREA_SELECT_IMAGE = 12;
 	public static final int SCORM = 13;
 	public static final int MINDMAP = 14;
+	public static final int GEOLOCATE = 15;
+
+	/** Type 15 : rayon moyen de la Terre (km) et écart moyen par lieu qui vaut zéro point par défaut. */
+	static final double EARTH_RADIUS_KM = 6371;
+	static final double DEFAULT_KM_ZERO = 300;
+	/** Type 15 : un lieu est « juste » à moins de km_zero × 0,1. */
+	static final double CLOSE_ENOUGH_RATIO = 0.1;
 
 	/** Les apostrophes typographiques ’ ‘ ʼ, comptées comme l'apostrophe du clavier. */
 	private static final Pattern APOSTROPHES = Pattern.compile("[’‘ʼ]");
@@ -59,10 +66,28 @@ public final class AutomaticCorrection {
 	public static final class Result {
 		public final double score;
 		public final Map<Integer, Boolean> answers;
+		/** Type 15 : l'écart de chaque lieu en km (null : non posé), et leur total. Null pour les autres types. */
+		public final Map<Integer, Double> distances;
+		public final Double totalKm;
 
 		Result(final double score, final Map<Integer, Boolean> answers) {
+			this(score, answers, null, null);
+		}
+
+		Result(final double score, final Map<Integer, Boolean> answers, final Map<Integer, Double> distances,
+			   final Double totalKm) {
 			this.score = score;
 			this.answers = answers;
+			this.distances = distances;
+			this.totalKm = totalKm;
+		}
+
+		/** Type 15 : {@code distances} et {@code total_km}, ajoutés au résultat d'un grain. Jamais les vrais lieux. */
+		public JsonObject withDistances(final JsonObject target) {
+			if (totalKm == null) return target;
+			final JsonObject json = new JsonObject();
+			distances.forEach((key, value) -> json.put(String.valueOf(key), value));
+			return target.put("distances", json).put("total_km", totalKm);
 		}
 
 		public JsonObject answersJson() {
@@ -79,7 +104,7 @@ public final class AutomaticCorrection {
 	/** Le type de grain a-t-il une correction automatique ? */
 	public static boolean isAutoCorrected(final int grainTypeId) {
 		return (grainTypeId >= SIMPLE_ANSWER && grainTypeId <= AREA_SELECT_IMAGE && grainTypeId != OPEN_ANSWER)
-				|| grainTypeId == MINDMAP;
+				|| grainTypeId == MINDMAP || grainTypeId == GEOLOCATE;
 	}
 
 	/**
@@ -106,6 +131,8 @@ public final class AutomaticCorrection {
 			// Carte mentale : ses étiquettes masquées SONT des zones (cf. frontend/src/mindmap.ts).
 			case MINDMAP:
 				return zones(maxScore, reference, filled);
+			case GEOLOCATE:
+				return geolocate(maxScore, reference, filled);
 			default:
 				return empty();
 		}
@@ -317,6 +344,107 @@ public final class AutomaticCorrection {
 			if (correct) good += 1;
 		}
 		return new Result(ratio(good, expected.size(), maxScore), answers);
+	}
+
+	// ── Type 15 : localiser sur une carte — port de frontend/src/geolocate.ts#correctGeolocate ──────────
+
+	/**
+	 * Le total des km d'écart, lieux non posés comptés pour {@code km_zero}, ramené à une note :
+	 * {@code max × max(0, 1 − total / (km_zero × n))}. Les distances sont arrondies au dixième de km
+	 * AVANT d'entrer dans la note, et calculées avec {@link StrictMath} (fdlibm, comme V8) : même double
+	 * qu'en JavaScript.
+	 */
+	private static Result geolocate(final double maxScore, final JsonObject reference, final JsonObject filled) {
+		final List<JsonObject> places = list(reference, "places");
+		final double kmZero = kmZero(reference.getValue("km_zero"));
+		final List<JsonObject> given = list(filled, "answers");
+		final Map<Integer, Boolean> answers = new HashMap<>();
+		final Map<Integer, Double> distances = new HashMap<>();
+		double total = 0;
+		for (int index = 0; index < places.size(); index++) {
+			final JsonObject place = places.get(index);
+			final double id = jsNumber(place.getValue("id"));
+			JsonObject point = null;
+			for (final JsonObject answer : given) {
+				if (jsNumber(answer.getValue("id")) == id && finite(answer.getValue("lon")) && finite(answer.getValue("lat"))) {
+					point = answer;
+					break;
+				}
+			}
+			if (point == null || !finite(place.getValue("lon")) || !finite(place.getValue("lat"))) {
+				distances.put(index, null);
+				answers.put(index, false);
+				total += kmZero;
+				continue;
+			}
+			final double km = roundKm(haversineKm(
+					((Number) place.getValue("lon")).doubleValue(), ((Number) place.getValue("lat")).doubleValue(),
+					((Number) point.getValue("lon")).doubleValue(), ((Number) point.getValue("lat")).doubleValue()));
+			distances.put(index, km);
+			answers.put(index, km <= kmZero * CLOSE_ENOUGH_RATIO);
+			total += km;
+		}
+		total = roundKm(total);
+		if (places.isEmpty() || Double.isNaN(maxScore) || Double.isInfinite(maxScore)) {
+			return new Result(0, answers, distances, total);
+		}
+		final double score = maxScore * Math.max(0, 1 - total / (kmZero * places.size()));
+		return new Result(Double.isNaN(score) ? 0 : score, answers, distances, total);
+	}
+
+	static double haversineKm(final double lon1, final double lat1, final double lon2, final double lat2) {
+		final double p1 = toRadians(lat1);
+		final double p2 = toRadians(lat2);
+		final double dp = toRadians(lat2 - lat1);
+		final double dl = toRadians(lon2 - lon1);
+		final double sp = StrictMath.sin(dp / 2);
+		final double sl = StrictMath.sin(dl / 2);
+		final double h = sp * sp + StrictMath.cos(p1) * StrictMath.cos(p2) * sl * sl;
+		return 2 * EARTH_RADIUS_KM * StrictMath.asin(Math.min(1, StrictMath.sqrt(h)));
+	}
+
+	/** {@code (degrees * Math.PI) / 180}, dans cet ordre — pas {@link Math#toRadians}, qui multiplie autrement. */
+	private static double toRadians(final double degrees) {
+		return (degrees * Math.PI) / 180;
+	}
+
+	static double roundKm(final double km) {
+		return Math.round(km * 10) / 10.0;
+	}
+
+	/** {@code kmZeroOf} : un nombre (ou le préfixe numérique d'un texte) strictement positif, sinon 300. */
+	static double kmZero(final Object value) {
+		double parsed = Double.NaN;
+		if (value instanceof Number) {
+			parsed = ((Number) value).doubleValue();
+		} else if (value instanceof String) {
+			final java.util.regex.Matcher m = Pattern.compile("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")
+					.matcher(((String) value).trim());
+			if (m.find()) parsed = Double.parseDouble(m.group());
+		}
+		return !Double.isNaN(parsed) && !Double.isInfinite(parsed) && parsed > 0 ? parsed : DEFAULT_KM_ZERO;
+	}
+
+	/** Un nombre JSON fini — un texte, même numérique, n'en est pas un ({@code typeof value === 'number'}). */
+	private static boolean finite(final Object value) {
+		return value instanceof Number && !Double.isNaN(((Number) value).doubleValue())
+				&& !Double.isInfinite(((Number) value).doubleValue());
+	}
+
+	/** {@code Number(value)} de JavaScript, pour apparier un point à son lieu par {@code id}. */
+	private static double jsNumber(final Object value) {
+		if (value instanceof Number) return ((Number) value).doubleValue();
+		if (value instanceof Boolean) return ((Boolean) value) ? 1 : 0;
+		if (value instanceof String) {
+			final String text = ((String) value).trim();
+			if (text.isEmpty()) return 0;
+			try {
+				return Double.parseDouble(text);
+			} catch (NumberFormatException e) {
+				return Double.NaN;
+			}
+		}
+		return Double.NaN;
 	}
 
 	private static double ratio(final int good, final int total, final double maxScore) {

@@ -10,6 +10,7 @@ import { parseMindmap } from '../../mindmap';
 import { MindmapView } from '../grains/MindmapView';
 import { ZoneReview } from '../zones/ZoneAnswers';
 import { AnswerReview } from './AnswerReview';
+import { GeolocateSolution } from './GeolocateFields';
 import { GrainCopyDocuments, GrainCopyHeader, GrainCopyStatement } from './GrainCopyHeader';
 
 export interface GrainCopyReviewProps {
@@ -212,6 +213,16 @@ export function ExpectedAnswers({
       <section className="mt-8">
         <p className="form-label mb-4">{t('exercizer.grain.correction')}</p>
         <MindmapView root={root} title={t('exercizer.grain.mindmap.view')} />
+      </section>
+    );
+  }
+
+  // Localiser sur une carte : les vrais lieux, numérotés comme les noms.
+  if (grainTypeId === GRAIN.GEOLOCATE) {
+    return (
+      <section className="mt-8">
+        <p className="form-label mb-4">{t('exercizer.grain.correction')}</p>
+        <GeolocateSolution data={data} />
       </section>
     );
   }

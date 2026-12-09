@@ -43,6 +43,9 @@ export interface GrainResult {
   answered: boolean;
   answers: Record<string, boolean | null>;
   answer_explanation?: string;
+  /** Localiser sur une carte (type 15) : l'écart de chaque lieu en km, et leur total. */
+  distances?: Record<string, number | null>;
+  total_km?: number;
 }
 
 export interface CheckResult {

@@ -14,6 +14,7 @@
 
 import { GRAIN, sanitizeScore } from './grains';
 import { latinise } from './latinise';
+import { correctGeolocate } from './geolocate';
 import { GrainAnswer, GrainCustomCopyData, GrainCustomData, GrainZone } from './types';
 
 /** Les apostrophes typographiques, comptées comme l'apostrophe du clavier. */
@@ -58,6 +59,12 @@ export function formatScore(score: number | null | undefined): number {
 export interface AutomaticCorrection {
   calculated_score: number;
   answers: Record<number, boolean | undefined>;
+  /** Type 15 (localiser sur une carte) : l'écart de chaque lieu, en km (`null` : non posé). */
+  distances?: Record<number, number | null>;
+  /** Type 15 : le total des écarts, en km — le vrai résultat de la question. */
+  total_km?: number;
+  /** Type 15 : les vrais lieux, par rang — pour la relecture dans l'ENT. */
+  expected?: Record<number, { lon: number; lat: number } | null>;
 }
 
 const EMPTY: AutomaticCorrection = { calculated_score: 0, answers: {} };
@@ -95,6 +102,9 @@ export function automaticCorrection(
     // ligne de plus — c'est tout l'intérêt d'avoir repris leur forme.
     case GRAIN.MINDMAP:
       return correctZones(maxScore, reference, filled);
+    case GRAIN.GEOLOCATE:
+      // Le total des km d'écart, ramené à une note par `km_zero` (cf. `geolocate.ts`).
+      return correctGeolocate(maxScore, reference, filled);
     default:
       // Énoncé (3) et réponse ouverte (5) : rien à corriger automatiquement.
       return EMPTY;

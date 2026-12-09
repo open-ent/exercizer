@@ -35,6 +35,11 @@ public final class GrainType {
      * étiquettes masquées dans {@code zones}, comme un texte à trous.
      */
     public static final long MINDMAP = 14L;
+    /**
+     * Localiser sur une carte : {@code custom_data.map} (fond livré ou cadre lon/lat d'une image
+     * {@code _guideImage}), les lieux attendus {@code places} et {@code km_zero}.
+     */
+    public static final long GEOLOCATE = 15L;
 
     private GrainType() {
     }

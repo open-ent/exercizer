@@ -31,6 +31,7 @@ public class SubjectToCourseConverter {
     private static final String AREA_SELECT = "area_select";
     private static final String AREA_SELECT_IMAGE = "area_select_image";
     private static final String MINDMAP = "mindmap";
+    private static final String GEOLOCATE = "geolocate";
 
     /** Un trou dans le contenu d'un texte à trous, tel que l'écrit exercizer. */
     private static final Pattern FILL_ZONE =
@@ -100,6 +101,15 @@ public class SubjectToCourseConverter {
             // il transporte le grain tel quel.
             report.dropped("exercizer.mindmap.not.exportable",
                     "La carte mentale de " + location + " n'a d'équivalent dans aucun format "
+                            + "cible : elle n'est pas exportée.", location);
+            return null;
+        }
+
+        if (GEOLOCATE.equals(type)) {
+            // Des points sur une carte calée en longitude et latitude, notés à la distance : aucun
+            // format cible ne le sait. L'export OEIP, lui, transporte le grain tel quel.
+            report.dropped("exercizer.geolocate.not.exportable",
+                    "La carte à localiser de " + location + " n'a d'équivalent dans aucun format "
                             + "cible : elle n'est pas exportée.", location);
             return null;
         }

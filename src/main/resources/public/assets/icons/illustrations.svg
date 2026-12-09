@@ -65,4 +65,11 @@
         <rect x="55" y="19.5" width="11" height="11" rx="3" fill="none" stroke="#2A9CC8" stroke-width="2.5"/>
         <rect x="55" y="39.5" width="11" height="11" rx="3" fill="none" stroke="#2A9CC8" stroke-width="2.5"/>
     </symbol>
+    <symbol id="geolocate" viewBox="0 0 70 70">
+        <title>Localiser sur une carte</title>
+        <path d="M6 16L24 10L46 16L64 10V54L46 60L24 54L6 60Z" fill="none" stroke="#2A9CC8" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M24 10V54M46 16V60" stroke="#2A9CC8" stroke-width="2" stroke-dasharray="3 3"/>
+        <path d="M35 46C35 46 25 35 25 28A10 10 0 0 1 45 28C45 35 35 46 35 46Z" fill="#2A9CC8"/>
+        <circle cx="35" cy="28" r="3.5" fill="#fff"/>
+    </symbol>
 </svg>

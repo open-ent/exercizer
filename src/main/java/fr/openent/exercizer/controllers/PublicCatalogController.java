@@ -797,6 +797,8 @@ public class PublicCatalogController extends ControllerHelper {
 					.put("max_score", grainMax)
 					.put("answered", filled != null)
 					.put("answers", correction.answersJson());
+			// Localiser sur une carte : l'écart de chaque lieu et leur total, jamais les vrais lieux.
+			correction.withDistances(result);
 			if (data.getValue("answer_explanation") != null) {
 				result.put("answer_explanation", data.getValue("answer_explanation"));
 			}

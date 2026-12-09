@@ -5,6 +5,7 @@ import { GRAIN } from '../../grains';
 import { mediaLabels, playableHtml } from '../../media';
 import { GrainAnswer, GrainCustomCopyData } from '../../types';
 import { ZoneReview } from '../zones/ZoneAnswers';
+import { GeolocateReview } from './GeolocateFields';
 import { MindmapReview } from './MindmapFields';
 
 /**
@@ -44,6 +45,8 @@ export function AnswerReview({ grainTypeId, data, correction }: AnswerReviewProp
       return <ZoneReview grainTypeId={grainTypeId} data={data} correction={correction} />;
     case GRAIN.MINDMAP:
       return <MindmapReview data={data} correction={correction} />;
+    case GRAIN.GEOLOCATE:
+      return <GeolocateReview data={data} correction={correction} />;
     default:
       return null;
   }

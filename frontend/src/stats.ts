@@ -242,6 +242,16 @@ export function answerText(grainCopy: GrainCopy, noAnswer: string): string {
       }
       return text;
     }
+    case GRAIN.GEOLOCATE: {
+      // Les points posés, lieu par lieu, en coordonnées : « Lyon : 45.76, 4.83 ».
+      const answers = data.answers ?? [];
+      return (data.places ?? [])
+        .map((place) => {
+          const point = answers.find((answer) => Number(answer.id) === Number(place.id));
+          return `${place.name} : ${point ? `${point.lat}, ${point.lon}` : noAnswer}${EOL}`;
+        })
+        .join('');
+    }
     case GRAIN.MINDMAP:
       // Les étiquettes retrouvées, dans l'ordre de lecture de la carte — celui des cases.
       return (data.zones ?? []).map((zone) => `${zone.answer || noAnswer}${EOL}`).join('');

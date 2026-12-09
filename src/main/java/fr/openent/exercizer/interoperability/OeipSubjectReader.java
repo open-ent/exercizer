@@ -52,10 +52,12 @@ public final class OeipSubjectReader {
     /**
      * Grains reçus d'un paquet : tous les types d'exercizer, sauf SCORM (13) qui exige son paquet.
      * La carte mentale (14) y est, elle : elle tient tout entière dans son {@code grain_data}, et
-     * c'est ce qui permet à un pack pédagogique d'en porter une.
+     * c'est ce qui permet à un pack pédagogique d'en porter une. De même pour la carte où localiser
+     * des lieux (15) : ses lieux et son cadre tiennent dans {@code custom_data}, sa carte est un fond
+     * livré par le module ou une image du paquet ({@code _guideImage}, comme les zones sur image).
      */
     static final Set<Long> ACCEPTED_GRAIN_TYPES = Collections.unmodifiableSet(
-            new HashSet<Long>(Arrays.asList(3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 14L)));
+            new HashSet<Long>(Arrays.asList(3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 14L, 15L)));
 
     private static final int MAX_ENTRIES = 20000;
     private static final long MAX_JSON_BYTES = 32L * 1024 * 1024;

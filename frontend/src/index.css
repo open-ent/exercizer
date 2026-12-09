@@ -348,3 +348,116 @@
 .exercizer-mindmap-answers {
   max-width: 48rem;
 }
+
+/* Localiser sur une carte (type 15). L'image occupe toute la largeur du cadre, sans marge : les
+   repères y sont posés en pourcentages, la même règle de trois que `geolocate.ts`. Chaque repère porte
+   un NUMÉRO (celui du nom dans la liste), et les états se distinguent aussi par la forme du trait,
+   pas par la couleur seule. */
+.exercizer-geolocate-map {
+  max-width: 900px;
+  user-select: none;
+}
+.exercizer-geolocate-map.is-interactive {
+  cursor: crosshair;
+}
+.exercizer-geolocate-map.is-interactive:focus-visible {
+  outline: 3px solid var(--openent-primary);
+  outline-offset: 2px;
+}
+.exercizer-geolocate-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 12px;
+  border: 2px solid var(--openent-white);
+  background: var(--openent-primary);
+  color: var(--openent-white);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.exercizer-geolocate-marker.is-selected {
+  background: var(--openent-secondary, var(--openent-primary));
+  outline: 2px solid var(--openent-primary);
+}
+/* Le vrai lieu : une pastille creuse, au trait plein. */
+.exercizer-geolocate-marker.is-expected {
+  background: var(--openent-white);
+  color: var(--openent-gray-800, #333);
+  border: 2px solid var(--openent-gray-800, #333);
+}
+.exercizer-geolocate-marker.is-right {
+  background: var(--openent-success);
+}
+/* Un point trop loin : bord discontinu, en plus de la couleur. */
+.exercizer-geolocate-marker.is-wrong {
+  background: var(--openent-danger);
+  border-style: dashed;
+}
+.exercizer-geolocate-links line {
+  stroke: var(--openent-gray-800, #333);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.exercizer-geolocate-distance {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.exercizer-geolocate-cursor {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--openent-primary);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.exercizer-geolocate-cursor::before,
+.exercizer-geolocate-cursor::after {
+  content: '';
+  position: absolute;
+  background: var(--openent-primary);
+}
+.exercizer-geolocate-cursor::before {
+  left: 50%;
+  top: -8px;
+  bottom: -8px;
+  width: 2px;
+  margin-left: -1px;
+}
+.exercizer-geolocate-cursor::after {
+  top: 50%;
+  left: -8px;
+  right: -8px;
+  height: 2px;
+  margin-top: -1px;
+}
+.exercizer-geolocate-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--openent-gray-200);
+  font-size: 12px;
+  font-weight: 700;
+}
+.exercizer-geolocate-place.is-selected {
+  background: var(--openent-primary-200, var(--openent-gray-200));
+}
+.exercizer-geolocate-coord {
+  width: 11rem;
+}

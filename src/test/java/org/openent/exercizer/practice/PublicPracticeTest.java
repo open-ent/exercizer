@@ -112,6 +112,49 @@ public class PublicPracticeTest {
 		assertTrue(served, served.contains("id=\"3\""));
 	}
 
+	/** Localiser sur une carte : la copie publique porte les noms et la carte, jamais les coordonnées. */
+	@Test
+	public void geolocateCopyCarriesNamesOnly() {
+		final JsonObject data = new JsonObject()
+				.put("map", new JsonObject().put("base", "france"))
+				.put("km_zero", 200)
+				.put("places", new JsonArray()
+						.add(new JsonObject().put("id", 0).put("name", "Lyon").put("lon", 4.8357).put("lat", 45.764)));
+		final JsonObject grain = new JsonObject().put("id", 15).put("grain_type_id", AutomaticCorrection.GEOLOCATE)
+				.put("grain_data", new JsonObject().put("max_score", 2).put("custom_data", data).encode());
+		final JsonObject copy = PublicCopyData.grain(grain, new Random(5))
+				.getJsonObject("grain_copy_data").getJsonObject("custom_copy_data");
+
+		final String json = copy.encode();
+		assertFalse(json, json.contains("4.8357") || json.contains("45.764") || json.contains("\"lon\""));
+		assertEquals("Lyon", copy.getJsonArray("places").getJsonObject(0).getString("name"));
+		assertEquals("france", copy.getJsonObject("map").getString("base"));
+		assertEquals(0, copy.getJsonArray("answers").size());
+	}
+
+	/** Le résultat d'un grain de type 15 porte les écarts en km et leur total — rien des vrais lieux. */
+	@Test
+	public void geolocateResultCarriesDistances() {
+		final JsonObject reference = new JsonObject().put("km_zero", 200).put("places", new JsonArray()
+				.add(new JsonObject().put("id", 0).put("name", "Paris").put("lon", 2.3522).put("lat", 48.8566))
+				.add(new JsonObject().put("id", 1).put("name", "Lyon").put("lon", 4.8357).put("lat", 45.764)));
+		final JsonObject filled = new JsonObject().put("answers", new JsonArray()
+				.add(new JsonObject().put("id", 1).put("lon", 2.3522).put("lat", 48.8566)));
+		final AutomaticCorrection.Result result = AutomaticCorrection.correct(AutomaticCorrection.GEOLOCATE, 4,
+				reference, filled);
+		final JsonObject json = result.withDistances(new JsonObject());
+		assertNull(json.getJsonObject("distances").getValue("0"));
+		final double paris_lyon = json.getJsonObject("distances").getDouble("1");
+		assertTrue("Paris–Lyon ≈ 392 km : " + paris_lyon, paris_lyon > 388 && paris_lyon < 396);
+		assertEquals(200 + paris_lyon, json.getDouble("total_km"), 0.05);
+		assertFalse(json.encode(), json.encode().contains("4.8357"));
+		assertTrue(AutomaticCorrection.isAutoCorrected(AutomaticCorrection.GEOLOCATE));
+		// Les autres types n'en portent pas.
+		assertFalse(AutomaticCorrection.correct(AutomaticCorrection.SIMPLE_ANSWER, 1,
+				new JsonObject().put("correct_answer", "a"), new JsonObject().put("filled_answer", "a"))
+				.withDistances(new JsonObject()).containsKey("total_km"));
+	}
+
 	/** Le port Java du masquage rend exactement ce que rend `mindmap.ts#blankMindmapXml`. */
 	@Test
 	public void mindmapBlankingLeavesOtherTopicsAlone() {

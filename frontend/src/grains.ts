@@ -7,6 +7,7 @@
  * d'être lisibles et vérifiables seules (cf. `grains.test.ts`).
  */
 
+import { DEFAULT_KM_ZERO } from './geolocate';
 import { Grain, GrainAnswer, GrainCustomData, GrainData } from './types';
 
 /**
@@ -33,6 +34,8 @@ export const GRAIN = {
   SCORM: 13,
   /** Carte mentale dont l'enseignant a masqué des étiquettes, que l'élève retrouve. */
   MINDMAP: 14,
+  /** Carte muette où l'élève pose des noms ; l'écart se mesure en km (cf. `geolocate.ts`). */
+  GEOLOCATE: 15,
 } as const;
 
 /**
@@ -63,6 +66,9 @@ export const isScorm = (grainTypeId: number): boolean => grainTypeId === GRAIN.S
  */
 export const isMindmap = (grainTypeId: number): boolean => grainTypeId === GRAIN.MINDMAP;
 
+/** Localiser sur une carte : des points posés sur une carte calée en longitude et latitude. */
+export const isGeolocate = (grainTypeId: number): boolean => grainTypeId === GRAIN.GEOLOCATE;
+
 export const isZoneType = (grainTypeId: number): boolean => ZONE_TYPES.includes(grainTypeId);
 
 /**
@@ -80,6 +86,7 @@ const PREFERRED_ORDER: Record<number, number> = {
   [GRAIN.ASSOCIATION]: 70,
   [GRAIN.ORDER_BY]: 80,
   [GRAIN.MINDMAP]: 85,
+  [GRAIN.GEOLOCATE]: 87,
   [GRAIN.TEXT_TO_FILL]: 90,
   [GRAIN.AREA_SELECT]: 100,
   [GRAIN.AREA_SELECT_IMAGE]: 110,
@@ -238,6 +245,9 @@ export function defaultCustomData(grainTypeId: number): GrainCustomData {
     case GRAIN.MINDMAP:
       // Même forme que les zones, plus la carte : l'enseignant commence par la saisir.
       return { mindmap_xml: '', zones: [], options: [], answersType: 'text' };
+    case GRAIN.GEOLOCATE:
+      // Le fond de la France, sans lieu : l'enseignant ajoute les siens en cliquant sur la carte.
+      return { map: { base: 'france' }, places: [], km_zero: DEFAULT_KM_ZERO };
     default:
       // Réponse ouverte (5) et grains pas encore décidés : rien à régler.
       return {};
@@ -423,7 +433,8 @@ export function convertGrainData(
   let lost =
     (fromTypeId === GRAIN.OPEN_ANSWER && !!(custom.starting_answer || custom.model_answer)) ||
     (isZoneType(fromTypeId) && ((custom.zones?.length ?? 0) > 0 || (custom.options?.length ?? 0) > 0)) ||
-    (isMindmap(fromTypeId) && !!custom.mindmap_xml);
+    (isMindmap(fromTypeId) && !!custom.mindmap_xml) ||
+    (isGeolocate(fromTypeId) && (custom.places?.length ?? 0) > 0);
 
   // L'énoncé d'un grain de type 3 vit dans `custom_data`, celui d'une question à plat.
   const common: GrainData = { ...data };

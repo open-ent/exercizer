@@ -78,6 +78,7 @@ const AUTO_CORRECTED: readonly number[] = [
   GRAIN.AREA_SELECT,
   GRAIN.AREA_SELECT_IMAGE,
   GRAIN.MINDMAP,
+  GRAIN.GEOLOCATE,
 ];
 
 export const canCheckInstantly = (grainTypeId: number): boolean => AUTO_CORRECTED.includes(grainTypeId);

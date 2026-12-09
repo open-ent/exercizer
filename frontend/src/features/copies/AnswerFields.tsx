@@ -7,6 +7,7 @@ import { GRAIN } from '../../grains';
 import { GrainAnswer, GrainCustomCopyData } from '../../types';
 import { RichTextEditor } from '../RichTextEditor';
 import { ZoneAnswerFields } from '../zones/ZoneAnswers';
+import { GeolocateAnswerFields } from './GeolocateFields';
 import { MindmapAnswerFields } from './MindmapFields';
 import { ScormPlayer } from './ScormPlayer';
 
@@ -64,6 +65,9 @@ export function AnswerFields({ grainTypeId, data, onChange, readOnly }: AnswerFi
     case GRAIN.MINDMAP:
       // La carte arrive masquée dans la copie : ce composant n'a rien à cacher lui-même.
       return <MindmapAnswerFields data={data} onChange={onChange} readOnly={readOnly} />;
+    case GRAIN.GEOLOCATE:
+      // La copie ne porte que les noms des lieux : leurs coordonnées restent dans le grain distribué.
+      return <GeolocateAnswerFields data={data} onChange={onChange} readOnly={readOnly} />;
     default:
       // Énoncé : rien à remplir.
       return null;

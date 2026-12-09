@@ -9,6 +9,7 @@
  */
 
 import { GRAIN, isQuestion } from './grains';
+import { blankGeolocate, geolocateIsAnswerable } from './geolocate';
 import { blankMindmapXml, mindmapIsAnswerable } from './mindmap';
 import { zoneCopyData } from './zones';
 import {
@@ -82,6 +83,11 @@ export function scheduleBlocker(grains: Grain[]): ScheduleBlocker {
         // Une carte sans étiquette masquée n'est pas une question : l'élève n'aurait rien à y
         // faire. Le type est neuf, aucun sujet existant n'en porte : le refuser ne bloque personne.
         if (!mindmapIsAnswerable(grain.grain_data?.custom_data)) allAnswered = false;
+        break;
+      case GRAIN.GEOLOCATE:
+        questions += 1;
+        // Sans carte calée ni lieu posé dans son cadre, il n'y a rien à mesurer.
+        if (!geolocateIsAnswerable(grain.grain_data?.custom_data)) allAnswered = false;
         break;
       default:
         // Réponse simple, réponse ouverte, grains à zones : comptés, jamais recalés.
@@ -299,6 +305,10 @@ export function initialCopyData(grain: Grain, random: () => number = Math.random
         ...zoneCopyData(data),
         mindmap_xml: blankMindmapXml(data.mindmap_xml, data.zones),
       };
+
+    case GRAIN.GEOLOCATE:
+      // Les NOMS seulement : les coordonnées attendues restent dans le grain distribué.
+      return blankGeolocate(data);
 
     default:
       return {};

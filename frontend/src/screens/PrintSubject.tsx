@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { getGrains, getSubjects, getSubjectsScheduledAsTeacher } from '../api';
 import { blockStyle, ZoneCanvas } from '../features/zones/ZoneParts';
 import { byOrder, GRAIN, isQuestion, isUndecided, questionNumber, statementOf } from '../grains';
+import { GeolocateSolution } from '../features/copies/GeolocateFields';
 import { MindmapView } from '../features/grains/MindmapView';
 import { DEFAULT_MEDIA_LABELS, MediaLabels, mediaLabels, mentionMedia } from '../media';
 import { parseMindmap } from '../mindmap';
@@ -57,6 +58,7 @@ const TYPE_LABELS: Record<number, string> = {
   [GRAIN.AREA_SELECT]: 'exercizer.grain.type.areaselect',
   [GRAIN.AREA_SELECT_IMAGE]: 'exercizer.grain.type.areaselectimage',
   [GRAIN.MINDMAP]: 'exercizer.grain.type.mindmap',
+  [GRAIN.GEOLOCATE]: 'exercizer.grain.type.geolocate',
 };
 
 /** Une ligne vide à compléter à la main. */
@@ -245,6 +247,10 @@ export function PrintedGrain({
       ) : null;
       break;
     }
+    case GRAIN.GEOLOCATE:
+      // Feuille de l'élève : la carte muette et les noms à placer ; corrigé : les lieux numérotés.
+      body = <GeolocateSolution data={custom} withPoints={showResponses} />;
+      break;
     case GRAIN.MULTIPLE_ANSWERS:
       body = (
         <div className="d-flex flex-column gap-8">

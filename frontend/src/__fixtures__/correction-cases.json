@@ -684,5 +684,239 @@
       "0": false,
       "1": true
     }
+  },
+  {
+    "name": "carte : tout posé pile",
+    "type": 15,
+    "max": 4,
+    "reference": {
+      "map": {
+        "base": "france"
+      },
+      "km_zero": 200,
+      "places": [
+        {
+          "id": 0,
+          "name": "Paris",
+          "lon": 2.3522,
+          "lat": 48.8566
+        },
+        {
+          "id": 1,
+          "name": "Lyon",
+          "lon": 4.8357,
+          "lat": 45.764
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 1,
+          "lon": 4.8357,
+          "lat": 45.764
+        },
+        {
+          "id": 0,
+          "lon": 2.3522,
+          "lat": 48.8566
+        }
+      ]
+    },
+    "score": 4,
+    "answers": {
+      "0": true,
+      "1": true
+    }
+  },
+  {
+    "name": "carte : Lyon posé à Marseille",
+    "type": 15,
+    "max": 4,
+    "reference": {
+      "map": {
+        "base": "france"
+      },
+      "km_zero": 200,
+      "places": [
+        {
+          "id": 0,
+          "name": "Paris",
+          "lon": 2.3522,
+          "lat": 48.8566
+        },
+        {
+          "id": 1,
+          "name": "Lyon",
+          "lon": 4.8357,
+          "lat": 45.764
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 0,
+          "lon": 2.3522,
+          "lat": 48.8566
+        },
+        {
+          "id": 1,
+          "lon": 5.3698,
+          "lat": 43.2965
+        }
+      ]
+    },
+    "score": 1.22,
+    "answers": {
+      "0": true,
+      "1": false
+    }
+  },
+  {
+    "name": "carte : un lieu non posé compte km_zero",
+    "type": 15,
+    "max": 2,
+    "reference": {
+      "map": {
+        "base": "france"
+      },
+      "km_zero": 200,
+      "places": [
+        {
+          "id": 0,
+          "name": "Paris",
+          "lon": 2.3522,
+          "lat": 48.8566
+        },
+        {
+          "id": 1,
+          "name": "Lyon",
+          "lon": 4.8357,
+          "lat": 45.764
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 0,
+          "lon": 2.5,
+          "lat": 48.7
+        }
+      ]
+    },
+    "score": 0.9,
+    "answers": {
+      "0": false,
+      "1": false
+    }
+  },
+  {
+    "name": "carte : tout au bout du monde, note nulle",
+    "type": 15,
+    "max": 2,
+    "reference": {
+      "map": {
+        "base": "france"
+      },
+      "km_zero": 200,
+      "places": [
+        {
+          "id": 0,
+          "name": "Paris",
+          "lon": 2.3522,
+          "lat": 48.8566
+        },
+        {
+          "id": 1,
+          "name": "Lyon",
+          "lon": 4.8357,
+          "lat": 45.764
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 0,
+          "lon": 100,
+          "lat": 10
+        },
+        {
+          "id": 1,
+          "lon": -70,
+          "lat": -30
+        }
+      ]
+    },
+    "score": 0,
+    "answers": {
+      "0": false,
+      "1": false
+    }
+  },
+  {
+    "name": "carte : km_zero absent, coordonnée en texte ignorée",
+    "type": 15,
+    "max": 3,
+    "reference": {
+      "map": {
+        "base": "monde"
+      },
+      "places": [
+        {
+          "id": 0,
+          "name": "Tokyo",
+          "lon": 139.69,
+          "lat": 35.69
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 0,
+          "lon": "139",
+          "lat": 35
+        }
+      ]
+    },
+    "score": 0,
+    "answers": {
+      "0": false
+    }
+  },
+  {
+    "name": "carte : point à 15 km, km_zero en texte",
+    "type": 15,
+    "max": 1,
+    "reference": {
+      "map": {
+        "base": "france"
+      },
+      "km_zero": "300",
+      "places": [
+        {
+          "id": 3,
+          "name": "Lyon",
+          "lon": 4.8357,
+          "lat": 45.764
+        }
+      ]
+    },
+    "filled": {
+      "answers": [
+        {
+          "id": 3,
+          "lon": 4.8357,
+          "lat": 45.9
+        }
+      ]
+    },
+    "score": 0.95,
+    "answers": {
+      "0": true
+    }
   }
 ]

@@ -621,6 +621,33 @@ export interface GrainZone {
   position?: { x: number; y: number; z: number };
 }
 
+/** Cadre géographique d'une carte : `[ouest, sud, est, nord]`, en degrés. */
+export type GeoBbox = [number, number, number, number];
+
+/**
+ * Type 15 : la carte. Un fond livré (`base`), dont le module connaît le cadre, ou une image
+ * (`_guideImage`, comme les zones sur image) dont l'enseignant donne le cadre (`bbox`).
+ */
+export interface GeoMap {
+  base?: 'france' | 'europe' | 'monde' | null;
+  bbox?: GeoBbox;
+}
+
+/** Type 15 : un lieu à localiser. La copie de l'élève n'en reçoit que le nom. */
+export interface GeoPlace {
+  id: number;
+  name: string;
+  lon?: number;
+  lat?: number;
+}
+
+/** Type 15 : le point posé par l'élève pour le lieu `id`. */
+export interface GeoPoint {
+  id: number;
+  lon: number;
+  lat: number;
+}
+
 /**
  * `custom_data` réunit les champs propres à chaque type. On les décrit dans un seul objet, tous
  * facultatifs : le serveur ne valide rien, et un sujet ancien peut porter n'importe quel
@@ -666,6 +693,13 @@ export interface GrainCustomData {
    * texte à trous : c'est ce qui donne au type sa correction automatique sans règle nouvelle.
    */
   mindmap_xml?: string;
+  /**
+   * Type 15 (localiser sur une carte) : la carte, les lieux attendus et l'écart moyen par lieu qui
+   * vaut zéro point (cf. `geolocate.ts`).
+   */
+  map?: GeoMap;
+  places?: GeoPlace[];
+  km_zero?: number;
   options?: string[];
   answersType?: string;
   htmlContent?: string;
@@ -723,6 +757,14 @@ export interface GrainCustomCopyData {
    * (cf. `mindmap.ts#blankMindmapXml`) : la réponse ne part jamais au navigateur de l'élève.
    */
   mindmap_xml?: string;
+  /**
+   * Type 15 : la carte et les NOMS des lieux, sans leurs coordonnées (`geolocate.ts#blankGeolocate`),
+   * et les points posés par l'élève.
+   */
+  map?: GeoMap;
+  places?: GeoPlace[];
+  km_zero?: number;
+  answers?: GeoPoint[];
   options?: string[];
   answersType?: string;
   htmlContent?: string;

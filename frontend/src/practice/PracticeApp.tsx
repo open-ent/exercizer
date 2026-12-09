@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formatScore } from '../correction';
 import { AnswerFields } from '../features/copies/AnswerFields';
+import { GeolocateDistances } from '../features/copies/GeolocateFields';
 import { TimeLimitBanner, useCountdown } from '../features/TimeLimitBanner';
 import { GrainCopyDocuments, GrainCopyHeader } from '../features/copies/GrainCopyHeader';
 import { GRAIN, isQuestion } from '../grains';
@@ -795,6 +796,15 @@ export function Player({ subjectId, boot }: { subjectId: number; boot: PracticeB
                     {formatScore(graded.score)} / {formatScore(graded.max_score)}
                   </Badge>
                   {!graded.answered && <span className="ms-8 small">{t('exercizer.practice.unanswered')}</span>}
+                  {graded.total_km !== undefined && (
+                    <div className="mt-8">
+                      <GeolocateDistances
+                        places={grainCopy.grain_copy_data.custom_copy_data?.places ?? []}
+                        distances={graded.distances as Record<number, number | null> | undefined}
+                        totalKm={graded.total_km}
+                      />
+                    </div>
+                  )}
                   {graded.answer_explanation && <p className="mt-8 mb-0">{graded.answer_explanation}</p>}
                 </div>
               )}
