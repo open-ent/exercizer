@@ -226,6 +226,8 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
     refetchInterval: (query) => (query.state.data?.status === 'pending' ? 5000 : false),
   });
   const restored = useRef<number | null>(null);
+  /** Création par consigne (`PromptSubject`) : pas de document, ni aperçu ni extrait. */
+  const fromPrompt = generation.data?.input?.mode === 'prompt';
 
   useEffect(() => {
     const current = generation.data;
@@ -278,7 +280,7 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
   const restart = async () => {
     if (generationId !== null) await deleteAssistedGeneration(generationId).catch(() => undefined);
     void queryClient.invalidateQueries({ queryKey: ['exercizer', 'assisted-generations'] });
-    navigate('/subject/generate');
+    navigate(fromPrompt ? '/subject/generate/prompt' : '/subject/generate');
   };
 
   const create = useMutation({
@@ -368,7 +370,7 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
     <div className="mt-16">
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-16 mb-24">
         <Heading level="h2" headingStyle="h4" className="m-0">
-          {t(assisted ? 'exercizer.choose.assist.title' : 'exercizer.digitize.title')}
+          {t(fromPrompt ? 'exercizer.ai.prompt.title' : assisted ? 'exercizer.choose.assist.title' : 'exercizer.digitize.title')}
         </Heading>
         <div className="d-flex flex-wrap gap-8">
           <Button color="primary" variant="outline" onClick={leave}>
@@ -382,7 +384,7 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
                 onClick={() => (generationId !== null ? void restart() : setStep('pick'))}
                 disabled={create.isPending}
               >
-                {t('exercizer.digitize.other')}
+                {t(fromPrompt ? 'exercizer.ai.prompt.other' : 'exercizer.digitize.other')}
               </Button>
               <Button
                 color="primary"
@@ -513,7 +515,7 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
             {t('exercizer.assisted.error', { message: generation.data?.error || t('exercizer.error') })}
           </Alert>
           <Button color="primary" variant="filled" onClick={() => void restart()}>
-            {t('exercizer.assisted.restart')}
+            {t(fromPrompt ? 'exercizer.ai.prompt.restart' : 'exercizer.assisted.restart')}
           </Button>
         </section>
       )}
@@ -560,7 +562,7 @@ export function DigitizeSubject({ assisted = false }: { assisted?: boolean }) {
               </div>
             </div>
             <p className="mt-16 mb-0" data-testid="digitize-summary">
-              {t('exercizer.digitize.summary', {
+              {t(fromPrompt ? 'exercizer.ai.prompt.summary' : 'exercizer.digitize.summary', {
                 pages: pages.length,
                 questions: questions.length,
                 sections: draft.sections.filter((section) => section.title !== null).length,
@@ -879,6 +881,30 @@ function DraftItemCard({
             )}
           </div>
         </div>
+      )}
+
+      {item.grainTypeId === GRAIN.OPEN_ANSWER && item.modelAnswer !== undefined && (
+        // Corrigé type rédigé par l'IA : il est montré à la correction et guide la correction par l'IA.
+        <FormControl id={`${id}-model`} className="mb-12">
+          <Label>{t('exercizer.ai.prompt.model.answer')}</Label>
+          <TextArea
+            size="md"
+            value={item.modelAnswer}
+            onChange={(event) => onChange((current) => ({ ...current, modelAnswer: event.target.value }))}
+          />
+        </FormControl>
+      )}
+
+      {isQuestion && item.explanation !== undefined && (
+        <FormControl id={`${id}-explanation`} className="mb-12">
+          <Label>{t('exercizer.ai.prompt.explanation')}</Label>
+          <Input
+            type="text"
+            size="md"
+            value={item.explanation}
+            onChange={(event) => onChange((current) => ({ ...current, explanation: event.target.value }))}
+          />
+        </FormControl>
       )}
 
       {preview && (

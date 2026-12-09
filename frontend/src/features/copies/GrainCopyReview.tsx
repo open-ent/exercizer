@@ -9,6 +9,7 @@ import { GrainCopy, GrainScheduled } from '../../types';
 import { parseMindmap } from '../../mindmap';
 import { MindmapView } from '../grains/MindmapView';
 import { ZoneReview } from '../zones/ZoneAnswers';
+import { AiSuggestion, AiSuggestionState } from './AiSuggestion';
 import { AnswerReview } from './AnswerReview';
 import { GeolocateSolution } from './GeolocateFields';
 import { GrainCopyDocuments, GrainCopyHeader, GrainCopyStatement } from './GrainCopyHeader';
@@ -30,6 +31,8 @@ export interface GrainCopyReviewProps {
    */
   alwaysShowCorrection?: boolean;
   onChange?: (grainCopy: GrainCopy) => void;
+  /** Correction par l'IA d'une réponse rédigée (enseignant, droit de la création assistée). */
+  ai?: AiSuggestionState;
 }
 
 /**
@@ -47,6 +50,7 @@ export function GrainCopyReview({
   mode,
   alwaysShowCorrection = false,
   onChange,
+  ai,
 }: GrainCopyReviewProps) {
   const { t } = useTranslation(['exercizer', 'common']);
   const [showCorrection, setShowCorrection] = useState(false);
@@ -173,6 +177,9 @@ export function GrainCopyReview({
             )}
           </div>
         </div>
+        {editable && ai && grainCopy.grain_type_id === GRAIN.OPEN_ANSWER && (
+          <AiSuggestion state={ai} maxScore={maxScore} hasComment={!!grainCopy.comment?.trim()} />
+        )}
         {reference?.grain_data.answer_explanation && (
           <p className="mt-16 mb-0">
             <em className="text-muted">{reference.grain_data.answer_explanation}</em>

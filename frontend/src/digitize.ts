@@ -87,6 +87,10 @@ export interface DraftItem {
   attachExcerpt: boolean;
   region: DraftRegion;
   warnings: DraftWarning[];
+  /** Création par l'IA : l'explication montrée à l'élève après correction. */
+  explanation?: string;
+  /** Création par l'IA, réponse ouverte : le corrigé type (guide aussi la correction par l'IA). */
+  modelAnswer?: string;
 }
 
 export interface DraftSection {
@@ -597,6 +601,12 @@ function questionTitle(item: DraftItem, index: number, questionWord: string): st
 
 /** Un élément du brouillon → le `grain_data` du grain. */
 export function itemGrainData(item: DraftItem, title: string, excerpt?: string): GrainData {
+  const data = baseGrainData(item, title, excerpt);
+  const explanation = item.explanation?.trim();
+  return explanation && item.grainTypeId !== GRAIN.STATEMENT ? { ...data, answer_explanation: explanation } : data;
+}
+
+function baseGrainData(item: DraftItem, title: string, excerpt?: string): GrainData {
   const score = Math.max(0, item.score);
   switch (item.grainTypeId) {
     case GRAIN.STATEMENT:
@@ -604,7 +614,12 @@ export function itemGrainData(item: DraftItem, title: string, excerpt?: string):
     case GRAIN.SIMPLE_ANSWER:
       return { title, max_score: score, statement: paragraphsHtml(item.paragraphs, excerpt), custom_data: { correct_answer: item.expected[0] ?? '' } };
     case GRAIN.OPEN_ANSWER:
-      return { title, max_score: score, statement: paragraphsHtml(item.paragraphs, excerpt), custom_data: {} };
+      return {
+        title,
+        max_score: score,
+        statement: paragraphsHtml(item.paragraphs, excerpt),
+        custom_data: item.modelAnswer?.trim() ? { model_answer: paragraphsHtml(item.modelAnswer.split(/\n+/)) } : {},
+      };
     case GRAIN.QCM: {
       const answers: GrainAnswer[] = item.answers
         .filter((answer) => answer.text.trim())

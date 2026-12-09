@@ -7,6 +7,7 @@ import {
   Label,
   LoadingScreen,
   TextArea,
+  useHasWorkflow,
 } from '@open-ent/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +16,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import illuExercizer from '@images/emptyscreen/illu-exercizer.svg';
 import {
+  AiCorrectionError,
+  AiCorrectionSuggestion,
   correctCopy,
   correctGrainCopy,
   getCopiesAsTeacher,
@@ -22,6 +25,7 @@ import {
   getGrainCopies,
   getGrainsScheduled,
   getSubjectsScheduledAsTeacher,
+  suggestCopyCorrection,
 } from '../api';
 import { canCorrectAsTeacher, copyState } from '../copies';
 import {
@@ -33,8 +37,9 @@ import {
 import { GrainCopyReview } from '../features/copies/GrainCopyReview';
 import { SectionedReview } from '../features/copies/SectionedReview';
 import { SaveStatus } from '../features/SaveStatus';
-import { isQuestion, sanitizeScore } from '../grains';
+import { GRAIN, isQuestion, sanitizeScore } from '../grains';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
+import { WORKFLOW } from '../rights';
 import { GrainCopy, SubjectCopy } from '../types';
 
 /**
@@ -61,10 +66,18 @@ const scoresOf = (grainCopies: GrainCopy[]) => {
 export function CorrectCopy() {
   const { subjectCopyId: param } = useParams();
   const subjectCopyId = Number(param);
-  const { t } = useTranslation(['exercizer', 'common']);
+  const { t, i18n } = useTranslation(['exercizer', 'common']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  /** Correction par l'IA : réservée à qui a le droit de la création assistée. */
+  const canUseAi = useHasWorkflow(WORKFLOW.generate) as boolean | undefined;
+  /** Propositions de l'IA, par grain de la copie — tant que l'enseignant ne les a ni appliquées ni écartées. */
+  const [suggestions, setSuggestions] = useState<Record<number, AiCorrectionSuggestion>>({});
+  /** Grains en attente d'une proposition ; `all` : toute la copie. */
+  const [asking, setAsking] = useState<Set<number | 'all'>>(new Set());
+  /** Réponses vides : l'IA n'a rien à proposer. */
+  const [unanswered, setUnanswered] = useState<Set<number>>(new Set());
 
   const copiesQuery = useQuery({
     queryKey: ['exercizer', 'copies', 'teacher'],
@@ -205,6 +218,76 @@ export function CorrectCopy() {
     schedule(grainCopy.id, grainCopy);
     syncCopyScores(next, copy as SubjectCopy);
   };
+
+  /**
+   * Demande à l'IA une note et un commentaire pour les réponses rédigées (toutes, ou une seule).
+   * Les propositions sont AFFICHÉES, pas appliquées : rien n'est enregistré à ce stade.
+   */
+  const askAi = async (ids?: number[]) => {
+    const key: number | 'all' = ids?.length === 1 ? ids[0] : 'all';
+    setAsking((current) => new Set(current).add(key));
+    setError(null);
+    try {
+      const result = await suggestCopyCorrection(subjectCopyId, ids, i18n.language);
+      const received = new Map(result.suggestions.map((suggestion) => [suggestion.id, suggestion]));
+      setSuggestions((current) => ({ ...current, ...Object.fromEntries(received) }));
+      const requested = ids ?? openAnswers.map((grainCopy) => grainCopy.id);
+      setUnanswered((current) => {
+        const next = new Set(current);
+        for (const id of requested) if (!received.has(id)) next.add(id);
+        return next;
+      });
+    } catch (cause) {
+      const status = cause instanceof AiCorrectionError ? cause.status : 0;
+      setError(
+        status === 429 && cause instanceof AiCorrectionError && cause.detail
+          ? cause.detail
+          : t(status === 400 ? 'exercizer.ai.correct.error.config' : 'exercizer.ai.correct.error'),
+      );
+    } finally {
+      setAsking((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
+  };
+
+  const dismiss = (grainCopyId: number) =>
+    setSuggestions((current) => {
+      const next = { ...current };
+      delete next[grainCopyId];
+      return next;
+    });
+
+  /**
+   * Reprend des propositions : la note, et le commentaire si l'enseignant le veut. Enregistré
+   * comme une saisie — en UNE mise à jour, pour que « tout appliquer » garde chaque note.
+   */
+  const apply = (entries: Array<{ grainCopy: GrainCopy; suggestion: AiCorrectionSuggestion; withComment: boolean }>) => {
+    const changed = new Map(
+      entries.map(({ grainCopy, suggestion, withComment }) => [
+        grainCopy.id,
+        {
+          ...grainCopy,
+          final_score: suggestion.score,
+          comment: withComment && suggestion.comment ? suggestion.comment : grainCopy.comment,
+        },
+      ]),
+    );
+    const next = grainCopies.map((item) => changed.get(item.id) ?? item);
+    setGrainCopies(next);
+    changed.forEach((grainCopy) => schedule(grainCopy.id, grainCopy));
+    syncCopyScores(next, copy as SubjectCopy);
+    setSuggestions((current) => {
+      const rest = { ...current };
+      changed.forEach((_, id) => delete rest[id]);
+      return rest;
+    });
+  };
+
+  const openAnswers = grainCopies.filter((grainCopy) => grainCopy.grain_type_id === GRAIN.OPEN_ANSWER);
+  const pendingSuggestions = openAnswers.filter((grainCopy) => suggestions[grainCopy.id]);
 
   /** « Corriger » : on chasse ce qui est en attente, puis on clôt la correction. */
   const finish = useMutation({
@@ -351,6 +434,50 @@ export function CorrectCopy() {
         </Alert>
       )}
 
+      {canUseAi && openAnswers.length > 0 && (
+        <section className="card p-16 mb-16" data-testid="ai-correct-copy">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-12">
+            <div>
+              <Heading level="h3" headingStyle="h5" className="mb-4">
+                {t('exercizer.ai.correct.title')}
+              </Heading>
+              <p className="small text-muted mb-0">
+                {t('exercizer.ai.correct.info', { count: openAnswers.length })}
+              </p>
+            </div>
+            <div className="d-flex flex-wrap gap-8">
+              {pendingSuggestions.length > 1 && (
+                <Button
+                  color="primary"
+                  variant="outline"
+                  onClick={() =>
+                    apply(
+                      pendingSuggestions.map((grainCopy) => ({
+                        grainCopy,
+                        suggestion: suggestions[grainCopy.id],
+                        // Le commentaire de l'enseignant n'est jamais écrasé par un « tout appliquer ».
+                        withComment: !grainCopy.comment?.trim(),
+                      })),
+                    )
+                  }
+                >
+                  {t('exercizer.ai.correct.apply.all', { count: pendingSuggestions.length })}
+                </Button>
+              )}
+              <Button
+                color="secondary"
+                variant="filled"
+                data-testid="ai-correct-all"
+                isLoading={asking.has('all')}
+                onClick={() => void askAi()}
+              >
+                {t('exercizer.ai.correct.all')}
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="card p-16">
         <Heading level="h3" headingStyle="h4" className="mb-8">
           {t('exercizer.summary')}
@@ -394,6 +521,18 @@ export function CorrectCopy() {
             correction={corrections.get(grainCopy.id)}
             mode="teacher"
             onChange={onGrainChange}
+            ai={
+              canUseAi && grainCopy.grain_type_id === GRAIN.OPEN_ANSWER
+                ? {
+                    suggestion: suggestions[grainCopy.id],
+                    loading: asking.has(grainCopy.id) || asking.has('all'),
+                    empty: unanswered.has(grainCopy.id),
+                    onRequest: () => void askAi([grainCopy.id]),
+                    onApply: (suggestion, withComment) => apply([{ grainCopy, suggestion, withComment }]),
+                    onDismiss: () => dismiss(grainCopy.id),
+                  }
+                : undefined
+            }
           />
         )}
       />

@@ -200,6 +200,7 @@ export function NewSubjectDialog({
   onClose,
   onCreated,
   onGenerate,
+  onPrompt,
   onDigitize,
   onImportPackage,
 }: {
@@ -207,6 +208,8 @@ export function NewSubjectDialog({
   onClose: () => void;
   onCreated: (subject: Subject) => void;
   onGenerate: () => void;
+  /** « Créer avec l'IA » : le sujet rédigé à partir d'une consigne (même droit que la création assistée). */
+  onPrompt?: () => void;
   onDigitize: () => void;
   /** Créer le sujet à partir d'un fichier d'une autre plateforme (Moodle, QTI, OEIP…). */
   onImportPackage?: () => void;
@@ -264,6 +267,17 @@ export function NewSubjectDialog({
       action: t('exercizer.create'),
       onClick: () => setStep('subject'),
     },
+    ...(canGenerate && onPrompt
+      ? [
+          {
+            key: 'prompt',
+            title: t('exercizer.choose.prompt.title'),
+            info: t('exercizer.choose.prompt.info'),
+            action: t('exercizer.create'),
+            onClick: onPrompt,
+          },
+        ]
+      : []),
     ...(canGenerate
       ? [
           {

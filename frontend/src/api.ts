@@ -273,8 +273,11 @@ export interface AssistedGeneration {
   modified: string;
   folder_id?: number | null;
   document_id?: string | null;
-  /** Les lignes lues (avec leurs coordonnées) et les figures, pour rejouer le brouillon. */
-  input?: { source: SourceLine[]; figures: FigureBand[] };
+  /**
+   * Les lignes lues (avec leurs coordonnées) et les figures, pour rejouer le brouillon — ou, pour
+   * une création par consigne (`mode: 'prompt'`), la consigne elle-même.
+   */
+  input?: { source?: SourceLine[]; figures?: FigureBand[]; mode?: 'prompt'; prompt?: AiPrompt };
   draft?: AssistedResponse | null;
 }
 
@@ -290,6 +293,21 @@ export const startAssistedGeneration = (body: {
   figures: FigureBand[];
   locale?: string;
 }) => send<AssistedGeneration>('POST', '/exercizer/assisted-generations', body);
+
+/** La consigne d'une création par l'IA (route du dashboard `exercizer-prompt`). */
+export interface AiPrompt {
+  level: string;
+  subject: string;
+  topic: string;
+  count: number;
+  /** Types d'éléments du brouillon (`AssistedItem['type']`) ; vide : au choix du modèle. */
+  types: string[];
+  instructions: string;
+}
+
+/** Lance la rédaction d'un sujet par l'IA, à partir d'une consigne ; même suite que la création assistée. */
+export const startPromptGeneration = (body: { title: string; folderId: number | null; prompt: AiPrompt; locale?: string }) =>
+  send<AssistedGeneration>('POST', '/exercizer/assisted-generations', { ...body, mode: 'prompt', documentName: '' });
 
 export const listAssistedGenerations = () => get<AssistedGeneration[]>('/exercizer/assisted-generations');
 
@@ -931,6 +949,44 @@ export const correctGrainCopy = (grainCopy: GrainCopy) =>
  */
 export const correctCopy = (copy: SubjectCopy) =>
   send<SubjectCopy>('PUT', '/exercizer/subject-copy/correct', copy);
+
+/** Une note et un commentaire PROPOSÉS par l'IA pour une réponse rédigée — rien n'est enregistré. */
+export interface AiCorrectionSuggestion {
+  /** Id du grain de la copie. */
+  id: number;
+  score: number;
+  comment: string;
+  confidence: 'low' | 'medium' | 'high';
+}
+
+/**
+ * Propositions de l'IA de la plateforme pour les réponses rédigées d'une copie (toutes, ou celles
+ * de `grainCopyIds`). Réservé à l'enseignant qui a distribué le devoir. 429 : quota épuisé.
+ */
+export async function suggestCopyCorrection(
+  subjectCopyId: number,
+  grainCopyIds: number[] = [],
+  locale?: string,
+): Promise<{ suggestions: AiCorrectionSuggestion[]; model?: string }> {
+  const res = await fetch(`/exercizer/subject-copy/${subjectCopyId}/ai-correction`, {
+    ...base,
+    method: 'POST',
+    headers: mutHeaders(),
+    body: JSON.stringify({ grainCopyIds, locale }),
+  });
+  if (!res.ok) {
+    // Le message du dashboard (quota épuisé, IA non configurée…) est gardé pour l'écran.
+    const detail = await res.json().catch(() => null) as { error?: string } | null;
+    throw new AiCorrectionError(res.status, detail?.error ?? '');
+  }
+  return res.json();
+}
+
+export class AiCorrectionError extends Error {
+  constructor(readonly status: number, readonly detail: string) {
+    super(String(status));
+  }
+}
 
 /**
  * Les grains DISTRIBUÉS d'un sujet, avec les réponses attendues.

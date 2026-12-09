@@ -20,6 +20,7 @@ const SubjectEditor = lazy(() => import('./screens/SubjectEditor'));
 const SimpleSubjectEditor = lazy(() => import('./screens/SimpleSubjectEditor'));
 // Porte pdf.js et tesseract.js (chargés à la demande, au premier document déposé).
 const DigitizeSubject = lazy(() => import('./screens/DigitizeSubject'));
+const PromptSubject = lazy(() => import('./screens/PromptSubject'));
 const ImportPackageSubject = lazy(() => import('./screens/ImportPackageSubject'));
 const PerformCopy = lazy(() => import('./screens/PerformCopy'));
 const PerformSimpleCopy = lazy(() => import('./screens/PerformSimpleCopy'));
@@ -112,6 +113,8 @@ export const routes: RouteObject[] = [
         element: teacher(<SimpleSubjectEditor mode="create" />),
       },
       { path: 'subject/generate', element: teacher(<DigitizeSubject key="assisted" assisted />) },
+      // Créer avec l'IA : le sujet rédigé à partir d'une consigne, relu ensuite comme ci-dessous.
+      { path: 'subject/generate/prompt', element: teacher(<PromptSubject />) },
       { path: 'subject/generate/:generationId', element: teacher(<DigitizeSubject key="assisted-generation" assisted />) },
       // Numériser un devoir (PDF, scan, photo) : IHM React seule, `?folder=<id>` pour le dossier.
       { path: 'subject/digitize', element: teacher(<DigitizeSubject />) },

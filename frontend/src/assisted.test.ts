@@ -154,3 +154,37 @@ describe('assistedDraft', () => {
     expect(sections).toEqual([{ title: 'Exercice 1', orders: [1, 2] }]);
   });
 });
+
+describe('création par consigne (sans document)', () => {
+  const response: AssistedResponse = {
+    title: 'Pythagore',
+    ignored: [],
+    sections: [
+      {
+        title: null,
+        items: [
+          item({ type: 'simple', label: '1', lines: null, text: ['Hypoténuse si a=3, b=4 ?'], expected: ['5'], proposed: true, explanation: '3² + 4² = 25 = 5²' }),
+          item({ type: 'open', label: '2', lines: null, text: ['Énonce le théorème.'], expected: ['Dans un triangle rectangle…', 'le carré de l’hypoténuse'], points: 2, proposed: true }),
+        ],
+      },
+    ],
+  };
+
+  it('rejoue le brouillon sans lignes source', () => {
+    const draft = assistedDraft(response, []);
+    const [simple, open] = draft.sections[0].items;
+    expect(simple.region).toEqual({ page: 1, y0: 0, y1: 0 });
+    expect(simple.warnings).toContain('proposed');
+    expect(simple.explanation).toBe('3² + 4² = 25 = 5²');
+    expect(open.modelAnswer).toBe('Dans un triangle rectangle…\nle carré de l’hypoténuse');
+  });
+
+  it('porte l’explication et le corrigé type dans les grains', () => {
+    const { grains } = draftToImport(assistedDraft(response, []), {}, 'Question');
+    expect(grains[0].grain_data.answer_explanation).toBe('3² + 4² = 25 = 5²');
+    expect(grains[1].grain_data.custom_data).toEqual({
+      model_answer: '<p>Dans un triangle rectangle…</p><p>le carré de l’hypoténuse</p>',
+    });
+    expect(grains[1].grain_data.answer_explanation).toBeUndefined();
+  });
+});

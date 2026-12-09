@@ -19,12 +19,7 @@ import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.http.Renders;
 import fr.wseduc.webutils.request.RequestUtils;
 import io.vertx.core.Handler;
-import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpClient;
-import io.vertx.core.http.HttpClientOptions;
-import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServerRequest;
-import io.vertx.core.http.RequestOptions;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
@@ -32,7 +27,9 @@ import io.vertx.core.json.JsonObject;
  * Création assistée en arrière-plan (cf. sql/048-assisted-generation.sql).
  *
  * <p>Le navigateur a LU le devoir (texte du PDF ou reconnaissance de caractères) ; il confie ici
- * ce texte, et l'image des premières pages, puis rend la main à l'enseignant. Le serveur demande
+ * ce texte, et l'image des premières pages, puis rend la main à l'enseignant. Ou bien l'enseignant
+ * a rempli une CONSIGNE (niveau, notion, types de questions : {@code mode: "prompt"}) et le sujet
+ * est rédigé par l'IA ({@code POST /dashboard/api/ai/exercizer-prompt}). Le serveur demande
  * le brouillon à l'IA du dashboard ({@code POST /dashboard/api/ai/exercizer-generate}) en relayant
  * les cookies de l'enseignant — quota et consommation sont les siens —, comme le wiki. Le brouillon
  * (ou l'erreur) est enregistré, et l'enseignant est prévenu par le fil d'actualité
@@ -45,20 +42,16 @@ import io.vertx.core.json.JsonObject;
 public class AssistedGenerationController extends ControllerHelper {
 
 	private static final String TABLE = "exercizer.assisted_generation";
-	private static final String GENERATE_ACTION = "fr.openent.exercizer.controllers.SubjectController|generate";
 	/** Un modèle local sur processeur met plusieurs minutes ; au-delà, on abandonne. */
 	private static final long TIMEOUT_MS = 10 * 60 * 1000L;
 	/** Une génération restée « en cours » plus longtemps a été perdue (redémarrage du module). */
 	private static final String STALE = "15 minutes";
 	private static final int MAX_PENDING = 3;
 
-	private final HttpClient client;
-	private final String endpoint;
+	private final AiDashboard ai;
 
-	public AssistedGenerationController(final Vertx vertx, final JsonObject config) {
-		this.client = vertx.createHttpClient(new HttpClientOptions().setKeepAlive(false));
-		final String dashboard = config.getString("ai-dashboard-url", config.getString("host", "http://localhost"));
-		this.endpoint = dashboard.replaceAll("/+$", "") + "/dashboard/api/ai/exercizer-generate";
+	public AssistedGenerationController(final AiDashboard ai) {
+		this.ai = ai;
 	}
 
 	@Post("/assisted-generations")
@@ -66,16 +59,21 @@ public class AssistedGenerationController extends ControllerHelper {
 	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
 	public void start(final HttpServerRequest request) {
 		withGenerator(request, user -> RequestUtils.bodyToJson(request, body -> {
+			// Deux sources : un devoir LU (texte numéroté, images) ou une CONSIGNE de l'enseignant.
+			final boolean fromPrompt = "prompt".equals(body.getString("mode"));
 			final JsonArray lines = body.getJsonArray("lines", new JsonArray());
-			if (lines.isEmpty()) {
-				badRequest(request, "exercizer.digitize.error.empty");
+			final JsonObject prompt = body.getJsonObject("prompt", new JsonObject());
+			if (fromPrompt ? prompt.getString("topic", "").trim().isEmpty() && prompt.getString("instructions", "").trim().isEmpty()
+					: lines.isEmpty()) {
+				badRequest(request, fromPrompt ? "exercizer.ai.prompt.error.empty" : "exercizer.digitize.error.empty");
 				return;
 			}
-			final String cookies = request.headers().get("Cookie");
 			final String locale = body.getString("locale", "fr");
-			final JsonObject input = new JsonObject()
-					.put("source", body.getJsonArray("source", new JsonArray()))
-					.put("figures", body.getJsonArray("figures", new JsonArray()));
+			final JsonObject input = fromPrompt
+					? new JsonObject().put("mode", "prompt").put("prompt", prompt)
+					: new JsonObject()
+							.put("source", body.getJsonArray("source", new JsonArray()))
+							.put("figures", body.getJsonArray("figures", new JsonArray()));
 			Sql.getInstance().prepared(
 					"SELECT count(*) AS pending FROM " + TABLE + " WHERE owner = ? AND status = 'pending' AND created > NOW() - INTERVAL '" + STALE + "'",
 					new JsonArray().add(user.getUserId()),
@@ -105,11 +103,14 @@ public class AssistedGenerationController extends ControllerHelper {
 									}
 									final JsonObject generation = inserted.right().getValue();
 									Renders.renderJson(request, generation, 201);
-									final JsonObject payload = new JsonObject()
-											.put("lines", lines)
-											.put("images", body.getJsonArray("images", new JsonArray()))
-											.put("locale", locale);
-									generate(request, user, generation.getLong("id"), generation.getString("title"), payload, cookies);
+									final JsonObject payload = fromPrompt
+											? prompt.copy().put("locale", locale)
+											: new JsonObject()
+													.put("lines", lines)
+													.put("images", body.getJsonArray("images", new JsonArray()))
+													.put("locale", locale);
+									generate(request, user, generation.getLong("id"), generation.getString("title"),
+											fromPrompt ? "exercizer-prompt" : "exercizer-generate", payload);
 								}));
 					}));
 		}));
@@ -175,31 +176,8 @@ public class AssistedGenerationController extends ControllerHelper {
 	// ── La génération, en arrière-plan ─────────────────────────────────────────
 
 	private void generate(final HttpServerRequest request, final UserInfos user, final Long id, final String title,
-			final JsonObject payload, final String cookies) {
-		final RequestOptions options = new RequestOptions()
-				.setMethod(HttpMethod.POST)
-				.setAbsoluteURI(endpoint)
-				.setTimeout(TIMEOUT_MS)
-				.putHeader("Content-Type", "application/json")
-				.putHeader("Accept", "application/json");
-		if (cookies != null) options.putHeader("Cookie", cookies);
-		final String userAgent = request.headers().get("User-Agent");
-		if (userAgent != null) options.putHeader("User-Agent", userAgent);
-
-		client.request(options)
-				.compose(req -> req.send(payload.encode()))
-				.compose(resp -> resp.body().map(buffer -> {
-					JsonObject json;
-					try {
-						json = buffer.toJsonObject();
-					} catch (Exception e) {
-						throw new IllegalStateException("HTTP " + resp.statusCode());
-					}
-					if (resp.statusCode() != 200) {
-						throw new IllegalStateException(json.getString("error", "HTTP " + resp.statusCode()));
-					}
-					return json;
-				}))
+			final String route, final JsonObject payload) {
+		ai.post(route, request, payload, TIMEOUT_MS)
 				.onSuccess(draft -> finish(request, user, id, title, "ready", draft, null))
 				.onFailure(error -> {
 					log.error("[Exercizer] Création assistée " + id + " impossible", error);
@@ -235,10 +213,7 @@ public class AssistedGenerationController extends ControllerHelper {
 
 	private void withGenerator(final HttpServerRequest request, final Handler<UserInfos> action) {
 		UserUtils.getUserInfos(eb, request, user -> {
-			if (user == null) {
-				unauthorized(request);
-			} else if (user.getAuthorizedActions() == null ||
-					user.getAuthorizedActions().stream().noneMatch(a -> GENERATE_ACTION.equals(a.getName()))) {
+			if (!AiDashboard.allowed(user)) {
 				unauthorized(request);
 			} else {
 				action.handle(user);

@@ -43,6 +43,8 @@ export interface AssistedItem {
   points: number;
   /** Réponses proposées par le modèle, et non lues dans un corrigé du document. */
   proposed: boolean;
+  /** Création par consigne : l'explication de la réponse, montrée à l'élève après correction. */
+  explanation?: string;
 }
 
 export interface AssistedResponse {
@@ -135,6 +137,9 @@ export function assistedItem(item: AssistedItem, source: SourceLine[]): DraftIte
     attachExcerpt: false,
     region: regionOf(source, item.lines),
     warnings,
+    explanation: item.explanation || undefined,
+    // Réponse ouverte : la réponse attendue est un corrigé type, pas une réponse exacte.
+    modelAnswer: grainTypeId === GRAIN.OPEN_ANSWER ? item.expected.filter(Boolean).join('\n') || undefined : undefined,
   };
 }
 

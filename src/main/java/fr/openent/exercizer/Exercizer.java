@@ -156,7 +156,10 @@ public class Exercizer extends BaseServer {
             fr.openent.exercizer.services.impl.PracticeServiceSqlImpl.configure(config.getJsonObject("public-catalog"));
             addController(new PublicCatalogController(storage));
             // Création assistée en arrière-plan : le brouillon est demandé à l'IA du dashboard.
-            addController(new AssistedGenerationController(vertx, config));
+            final AiDashboard aiDashboard = new AiDashboard(vertx, config);
+            addController(new AssistedGenerationController(aiDashboard));
+            // Correction par l'IA : note et commentaire PROPOSÉS sur les réponses rédigées d'une copie.
+            addController(new AiCorrectionController(aiDashboard));
             // Packs pédagogiques : sujets communs installés et ouverts par le module d'interopérabilité.
             vertx.eventBus().consumer(fr.openent.exercizer.packs.PackBusHandler.ADDRESS,
                     new fr.openent.exercizer.packs.PackBusHandler());
