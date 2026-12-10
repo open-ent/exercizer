@@ -461,3 +461,23 @@
 .exercizer-geolocate-coord {
   width: 11rem;
 }
+
+/* Diagrammes Mermaid d'un énoncé (diagrams.ts) : centrés, jamais plus larges que la colonne. Tant
+   qu'il n'est pas dessiné — ou si sa source est fausse — le bloc montre son code. */
+.exercizer-mermaid {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  text-align: center;
+  break-inside: avoid;
+}
+.exercizer-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.exercizer-mermaid pre {
+  text-align: start;
+}
+.exercizer-mermaid[data-diagram='error'] pre {
+  border-inline-start: 3px solid var(--edifice-danger, #e13a3a);
+  padding-inline-start: 0.5rem;
+}

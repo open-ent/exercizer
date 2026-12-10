@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 
 import { router } from './routes';
+import { watchDiagrams } from './diagrams';
 
 import './i18n';
 import './index.css';
@@ -22,6 +23,9 @@ const queryClient = new QueryClient({
     queries: { retry: 1, retryDelay: 800, refetchOnWindowFocus: false, staleTime: 30_000 },
   },
 });
+
+// Les diagrammes Mermaid des énoncés sont dessinés là où ils apparaissent (cf. diagrams.ts).
+watchDiagrams();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

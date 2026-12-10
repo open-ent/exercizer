@@ -9,6 +9,7 @@ import { blockStyle, ZoneCanvas } from '../features/zones/ZoneParts';
 import { byOrder, GRAIN, isQuestion, isUndecided, questionNumber, statementOf } from '../grains';
 import { GeolocateSolution } from '../features/copies/GeolocateFields';
 import { MindmapView } from '../features/grains/MindmapView';
+import { markDiagrams, renderDiagrams } from '../diagrams';
 import { DEFAULT_MEDIA_LABELS, MediaLabels, mediaLabels, mentionMedia } from '../media';
 import { parseMindmap } from '../mindmap';
 import { Grain, GrainAnswer, GrainZone, Subject } from '../types';
@@ -29,6 +30,7 @@ export function printableHtml(
   const root = new DOMParser().parseFromString(`<body>${sanitizeHtml(html)}</body>`, 'text/html')
     .body;
   mentionMedia(root, labels);
+  markDiagrams(root);
   root.querySelectorAll('img').forEach((image) => {
     image.style.maxWidth = image.classList.contains('smiley') ? '40px' : '300px';
     image.style.height = 'auto';
@@ -102,7 +104,8 @@ export function PrintSubject() {
 
   const ready = !!subject && !grainsQuery.isLoading && !scheduledQuery.isLoading;
 
-  // L'impression attend les images : lancée trop tôt, la feuille sortirait avec des cadres vides.
+  // L'impression attend les images et les diagrammes : lancée trop tôt, la feuille sortirait avec
+  // des cadres vides.
   const printed = useRef(false);
   useEffect(() => {
     if (!ready || printed.current) return;
@@ -117,6 +120,7 @@ export function PrintSubject() {
             image.addEventListener('error', () => resolve(), { once: true });
           }),
       );
+    pending.push(renderDiagrams(page.current ?? document));
     void Promise.all(pending).then(() => {
       if (cancelled || printed.current) return;
       printed.current = true;

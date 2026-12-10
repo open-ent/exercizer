@@ -6,6 +6,7 @@ import './i18n';
 import '../index.css';
 import './practice.css';
 import { readBoot } from './api';
+import { watchDiagrams } from '../diagrams';
 import { Account, MyResults, Player, Results } from './PracticeApp';
 
 /**
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },
 });
 const boot = readBoot();
+watchDiagrams();
 
 function mount(id: string, node: ReactNode) {
   const element = document.getElementById(id);

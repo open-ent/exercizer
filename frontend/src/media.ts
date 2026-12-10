@@ -13,6 +13,8 @@
 
 import katex from 'katex';
 
+import { markDiagrams } from './diagrams';
+
 
 /** Le nom accessible des lecteurs, que l'IHM traduit ; le défaut est celui du français. */
 export interface MediaLabels {
@@ -65,7 +67,8 @@ const labelOf = (media: Element, labels: MediaLabels): string =>
 
 /**
  * Le HTML prêt à l'affichage hors de l'éditeur : débarrassé de ce qui s'exécute, ses médias
- * équipés de leur lecteur et ses formules mises en forme.
+ * équipés de leur lecteur, ses formules mises en forme et ses diagrammes Mermaid marqués pour
+ * être dessinés (`diagrams.ts`).
  *
  * `preload="metadata"` plutôt que le défaut du navigateur : un sujet qui porte dix dictées ne
  * doit pas en télécharger dix avant que l'élève n'en lance une. Un nom accessible est posé sur
@@ -88,6 +91,7 @@ export function playableHtml(
     if (media.tagName === 'VIDEO') (media as HTMLElement).style.maxWidth = '100%';
   });
   renderFormulas(root);
+  markDiagrams(root);
   return root.innerHTML;
 }
 
