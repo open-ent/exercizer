@@ -22,7 +22,7 @@
     "@tiptap/core": "2.11.0",
     "i18next": "23.8.1",
     "i18next-http-backend": "2.4.2",
-    "katex": "0.16.47",
+    "katex": "0.18.2",
     "mermaid": "11.17.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",
