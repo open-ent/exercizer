@@ -66,7 +66,8 @@ export function CopyCard({ copy, scheduled, onOpen, onCreateTraining }: CopyCard
   const disabled = action === 'text' || (action === 'perform' && isPerformDisabled(copy));
   const trainingAvailable = canCreateTraining(scheduled, copy);
   // L'IHM AngularJS n'affichait le score que pour les sujets « interactifs » (à grains).
-  const showScore = scheduled.type === 'interactive';
+  // Un sujet sans question (barème nul) n'a pas de note : pas de « -/0 ».
+  const showScore = scheduled.type === 'interactive' && Boolean(scheduled.max_score);
   const scoreReadable = copy.is_corrected === true;
   const score = copy.is_training_copy ? copy.calculated_score : copy.final_score;
 

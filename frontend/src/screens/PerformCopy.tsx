@@ -473,9 +473,12 @@ export function PerformCopy() {
         </div>
         <div className="d-flex align-items-center gap-16">
           <SaveStatus pending={pending} failed={failed} onRetry={retry} />
-          <span className="text-muted">
-            {answered}/{questions} {t('exercizer.copy.answered')}
-          </span>
+          {/* Un sujet fait seulement de consignes n'a rien à compter : pas de « 0/0 répondues ». */}
+          {questions > 0 && (
+            <span className="text-muted">
+              {answered}/{questions} {t('exercizer.copy.answered')}
+            </span>
+          )}
           <Button color="tertiary" variant="outline" onClick={() => void later()} data-later>
             {t('exercizer.make.later')}
           </Button>
