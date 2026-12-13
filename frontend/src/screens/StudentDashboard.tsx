@@ -203,8 +203,10 @@ function TodoTab({ copies, scheduledById, onOpen, onTraining }: TabProps) {
       isDueThisWeekOrEarlier(scheduledById.get(copy.subject_scheduled_id)) &&
       matchesTitle(scheduledById.get(copy.subject_scheduled_id), thisWeekText),
   );
+  // Une copie due cette semaine (ou en retard) n'est que dans la première colonne.
   const later = todo.filter(
     (copy) =>
+      !isDueThisWeekOrEarlier(scheduledById.get(copy.subject_scheduled_id)) &&
       matchesTitle(scheduledById.get(copy.subject_scheduled_id), laterText) &&
       matchesDueDateRange(scheduledById.get(copy.subject_scheduled_id), range.begin, range.end),
   );
