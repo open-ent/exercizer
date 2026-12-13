@@ -516,6 +516,24 @@ export function programmesInContext(
   );
 }
 
+/**
+ * Les programmes proposés pour rattacher un sujet : ceux de l'établissement (ou de l'ENT), plus
+ * ceux qui couvrent les niveaux du sujet. Une enseignante de collège qui classe un sujet en CE1
+ * doit pouvoir le rattacher au programme du primaire. `preferred` est le premier qui couvre les
+ * niveaux du sujet, sinon le premier proposé.
+ */
+export function programmesForSubject(
+  programmes: Programme[],
+  context: LevelGroup[] | null,
+  subjectGroups: LevelGroup[],
+): { list: Programme[]; preferred: Programme | null } {
+  const inContext = programmesInContext(programmes, context ? [...context, ...subjectGroups] : null);
+  const list = inContext.length ? inContext : programmes;
+  const preferred =
+    list.find((programme) => programme.levels.some((level) => subjectGroups.includes(level))) ?? list[0] ?? null;
+  return { list, preferred };
+}
+
 /** Le référentiel réduit aux niveaux de ces groupes (inchangé sans contexte). */
 export function referentialInContext(
   referential: CatalogReferential,

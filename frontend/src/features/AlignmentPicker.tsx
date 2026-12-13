@@ -11,8 +11,8 @@ import {
   getProgrammeTree,
   getThemeSchoolLevels,
 } from '../api';
-import { contextLevels, programmesInContext, visibleProgrammeNodes } from '../catalog';
-import { CatalogReferential, ProgrammeNode } from '../types';
+import { contextLevels, programmesForSubject, visibleProgrammeNodes } from '../catalog';
+import { CatalogReferential, LevelGroup, ProgrammeNode } from '../types';
 
 /** Au-delà, la recherche demande d'être précisée plutôt que d'afficher des centaines d'énoncés. */
 const MAX_ROWS = 300;
@@ -92,18 +92,38 @@ export function AlignmentPicker({
   const id = useId();
   const allProgrammes = useProgrammes();
   const context = useContextLevels(false);
-  // Les programmes des niveaux de l'établissement ; tous si aucun ne les couvre.
-  const inContext = programmesInContext(allProgrammes.data ?? [], context.levels);
-  const programmeList = inContext.length ? inContext : (allProgrammes.data ?? []);
+  // Les groupes (primaire, collège…) des niveaux cochés pour le sujet.
+  const subjectGroups = useMemo(
+    () => [
+      ...new Set(
+        referential.levels
+          .filter((level) => levelIds.includes(level.id) && level.level_group)
+          .map((level) => level.level_group as LevelGroup),
+      ),
+    ],
+    [referential.levels, levelIds],
+  );
+  // Les programmes de l'établissement et ceux des niveaux du sujet ; tous si aucun ne les couvre.
+  const { list: programmeList, preferred } = programmesForSubject(
+    allProgrammes.data ?? [],
+    context.levels,
+    subjectGroups,
+  );
   const programmes = { isPending: allProgrammes.isPending || context.isPending, data: programmeList };
   const [programme, setProgramme] = useState<string | null>(null);
+  // Tant que l'usager n'a pas choisi lui-même, le programme suit les niveaux du sujet.
+  const [chosen, setChosen] = useState(false);
   const [search, setSearch] = useState('');
   const [onlySubjectLevels, setOnlySubjectLevels] = useState(true);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!programme && !programmes.isPending && programmes.data.length) setProgramme(programmes.data[0].id);
-  }, [programme, programmes.isPending, programmes.data]);
+    if (programmes.isPending || !preferred) return;
+    if (!programme || (!chosen && programme !== preferred.id)) {
+      setProgramme(preferred.id);
+      setExpanded(new Set());
+    }
+  }, [programme, chosen, programmes.isPending, preferred]);
 
   const tree = useFullProgrammeTree(programme);
   const nodes = tree.data?.nodes ?? [];
@@ -212,6 +232,7 @@ export function AlignmentPicker({
             value={programme ?? ''}
             onChange={(event) => {
               setProgramme(event.target.value);
+              setChosen(true);
               setExpanded(new Set());
             }}
           >

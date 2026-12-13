@@ -4,6 +4,7 @@ import { catalogSearchParams } from './api';
 import {
   buildLevelTree,
   contextLevels,
+  programmesForSubject,
   programmesInContext,
   referentialInContext,
   buildProgrammeTree,
@@ -321,6 +322,29 @@ describe('contexte des niveaux', () => {
     expect(programmesInContext(programmes, ['college']).map((p) => p.id)).toEqual(['p2d']);
     expect(programmesInContext(programmes, ['college'], 'p1d').map((p) => p.id)).toEqual(['p1d', 'p2d']);
     expect(programmesInContext(programmes, null)).toHaveLength(2);
+  });
+
+  it('propose aussi les programmes des niveaux du sujet, et le préfère', () => {
+    const programmes: Programme[] = [
+      { id: 'p2d', title: 'Collège', version: null, aligned: 1, levels: ['college'] },
+      { id: 'p1d', title: 'Primaire', version: null, aligned: 1, levels: ['elementaire'] },
+      { id: 'lyc', title: 'Lycée', version: null, aligned: 1, levels: ['lycee'] },
+    ];
+    // Enseignante de collège, sujet de CE1 : le primaire s'ajoute et passe devant.
+    const ce1 = programmesForSubject(programmes, ['college'], ['elementaire']);
+    expect(ce1.list.map((p) => p.id)).toEqual(['p2d', 'p1d']);
+    expect(ce1.preferred?.id).toBe('p1d');
+    // Sujet sans niveau : le programme de l'établissement.
+    const none = programmesForSubject(programmes, ['college'], []);
+    expect(none.list.map((p) => p.id)).toEqual(['p2d']);
+    expect(none.preferred?.id).toBe('p2d');
+    // Sans contexte : tous, le préféré suit le sujet.
+    expect(programmesForSubject(programmes, null, ['lycee']).preferred?.id).toBe('lyc');
+    // Aucun programme ne couvre ni l'établissement ni le sujet : tous, le premier par défaut.
+    const other = programmesForSubject(programmes, ['superieur'], []);
+    expect(other.list).toHaveLength(3);
+    expect(other.preferred?.id).toBe('p2d');
+    expect(programmesForSubject([], ['college'], []).preferred).toBeNull();
   });
 
   it('réduit le référentiel aux niveaux du contexte', () => {
