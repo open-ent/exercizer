@@ -509,6 +509,10 @@ public class PublicCatalogController extends ControllerHelper {
 
 	private void page(final HttpServerRequest request, final JsonObject params) {
 		request.response().putHeader("Content-Language", "fr");
+		// Pages identiques pour tous : rien de la session n'est rendu côté serveur (le compte et
+		// les résultats sont des îlots React). Sans cet en-tête, chaque visite et chaque passage
+		// d'un robot refaisaient la page entière. La durée suit celle du cache de SiteIndex.
+		request.response().putHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=86400");
 		renderView(request, params, "exercizer-practice.html", null);
 	}
 

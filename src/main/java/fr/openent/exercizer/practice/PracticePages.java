@@ -467,6 +467,23 @@ public final class PracticePages {
 		return levelUrl(level) + "/" + discipline.slug;
 	}
 
+	/**
+	 * Vignette de partage du site, en adresse ABSOLUE.
+	 * <p>
+	 * Les réseaux sociaux et les messageries ne suivent pas une {@code og:image} relative :
+	 * configurée en chemin ({@code /assets/...}), elle était posée telle quelle et l'aperçu
+	 * restait sans image sur l'accueil et les pages de niveau — seules les pages d'exercice,
+	 * qui préfixent déjà l'origine, en affichaient une. Une adresse complète en configuration
+	 * est reprise sans y toucher.
+	 */
+	static String siteOgImage(final JsonObject config, final String origin) {
+		final String image = config.getString("og-image", "");
+		if (image.isEmpty() || image.startsWith("http")) {
+			return image;
+		}
+		return origin + (image.startsWith("/") ? image : "/" + image);
+	}
+
 	public static String exerciseUrl(final long id, final String title) {
 		final String slug = SiteIndex.slug(title);
 		return PATH + "/exercice/" + id + (slug.isEmpty() ? "" : "/" + slug);
@@ -491,8 +508,8 @@ public final class PracticePages {
 				.put("description", description)
 				.put("canonical", canonical)
 				.put("robots", "index, follow")
-				.put("ogImage", config.getString("og-image", ""))
-				.put("hasOgImage", !config.getString("og-image", "").isEmpty())
+				.put("ogImage", siteOgImage(config, origin))
+				.put("hasOgImage", !siteOgImage(config, origin).isEmpty())
 				.put("jsonld", jsonld == null ? "{}" : scriptJson(jsonld))
 				.put("boot", scriptJson(boot))
 				.put("site", new JsonObject()
