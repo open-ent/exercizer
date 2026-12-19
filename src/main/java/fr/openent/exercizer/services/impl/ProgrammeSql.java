@@ -57,7 +57,8 @@ final class ProgrammeSql {
     static {
         TEACHINGS.put("LANGAGE", Collections.singletonList("LAN"));
         TEACHINGS.put("EMC", Collections.singletonList("EMC"));
-        TEACHINGS.put("LANGUES_VIVANTES", Collections.singletonList("LVE"));
+        // Lycée (programmes-lycee) : une langue vivante par enseignement (CT.ANG.1.2 → ANG).
+        TEACHINGS.put("LANGUES_VIVANTES", Arrays.asList("LVE", "ANG", "ALL", "ESP", "ITA"));
         TEACHINGS.put("EPS", Arrays.asList("EPS", "APH"));
         TEACHINGS.put("QUESTIONNER_LE_MONDE", Arrays.asList("QLM", "DMV", "RTE"));
         TEACHINGS.put("EXPLORER_LE_MONDE", Arrays.asList("DMV", "RTE", "OUM"));
@@ -73,9 +74,9 @@ final class ProgrammeSql {
         TEACHINGS.put("MATHEMATIQUES", Arrays.asList("MAT", "OUM", "MAP", "MAA"));
         TEACHINGS.put("PHYSIQUE_CHIMIE", Arrays.asList("PHC", "SCT", "QLM", "PHY", "CHI"));
         TEACHINGS.put("SI", Arrays.asList("SII", "INF", "INO"));
-        TEACHINGS.put("SNT", Arrays.asList("INF", "INO"));
+        TEACHINGS.put("SNT", Arrays.asList("SNT", "INF", "INO"));
         TEACHINGS.put("BIOTECH_ST2S", Collections.singletonList("BIO"));
-        TEACHINGS.put("SES", Collections.singletonList("ESH"));
+        TEACHINGS.put("SES", Arrays.asList("SES", "ESH"));
         TEACHINGS.put("HISTOIRE_GEO", Arrays.asList("HGE", "RTE", "HGG", "HIS", "GEO"));
         TEACHINGS.put("ECO_GESTION", Arrays.asList("DRE", "MGT"));
         TEACHINGS.put("DROIT", Collections.singletonList("DRE"));
