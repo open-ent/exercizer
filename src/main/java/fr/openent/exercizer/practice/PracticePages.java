@@ -46,6 +46,8 @@ public final class PracticePages {
 		ACCENTS.put("PHYSIQUE_CHIMIE", new String[]{"violet", "PC"});
 		ACCENTS.put("TECHNOLOGIE", new String[]{"teal", "Te"});
 		ACCENTS.put("SCIENCES_TECHNO", new String[]{"teal", "ST"});
+		ACCENTS.put("SNT", new String[]{"teal", "SNT"});
+		ACCENTS.put("SES", new String[]{"sky", "SES"});
 		ACCENTS.put("EMC", new String[]{"amber", "EMC"});
 		ACCENTS.put("LANGUES_VIVANTES", new String[]{"violet", "LV"});
 		ACCENTS.put("ARTS_PLASTIQUES", new String[]{"rose", "AP"});
