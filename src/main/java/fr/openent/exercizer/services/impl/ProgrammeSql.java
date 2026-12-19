@@ -44,7 +44,9 @@ final class ProgrammeSql {
      * pas en suggestion de rattachement.
      */
     private static final List<String> STRUCTURAL_TYPES =
-            Arrays.asList("Cycle", "Enseignement", "Domaine", "Sous-domaine", "Thème");
+            Arrays.asList("Cycle", "Enseignement", "Domaine", "Sous-domaine", "Thème",
+                    // Classes préparatoires : filière, voie et parties du texte officiel.
+                    "Filière", "Voie", "Partie", "Sous-partie");
 
     /**
      * Matière d'exercizer (code de sql/041) → segments « enseignement » des codes du programme
@@ -53,23 +55,33 @@ final class ProgrammeSql {
     private static final Map<String, List<String>> TEACHINGS = new HashMap<>();
 
     static {
-        TEACHINGS.put("FRANCAIS", Arrays.asList("FRA", "LAN"));
         TEACHINGS.put("LANGAGE", Collections.singletonList("LAN"));
-        TEACHINGS.put("MATHEMATIQUES", Arrays.asList("MAT", "OUM"));
-        TEACHINGS.put("HISTOIRE_GEO", Arrays.asList("HGE", "RTE"));
         TEACHINGS.put("EMC", Collections.singletonList("EMC"));
         TEACHINGS.put("LANGUES_VIVANTES", Collections.singletonList("LVE"));
         TEACHINGS.put("EPS", Arrays.asList("EPS", "APH"));
-        TEACHINGS.put("ARTS_PLASTIQUES", Arrays.asList("APL", "AAR", "HDA"));
-        TEACHINGS.put("EDUCATION_MUSICALE", Arrays.asList("EMU", "AAR", "HDA"));
         TEACHINGS.put("QUESTIONNER_LE_MONDE", Arrays.asList("QLM", "DMV", "RTE"));
         TEACHINGS.put("EXPLORER_LE_MONDE", Arrays.asList("DMV", "RTE", "OUM"));
         TEACHINGS.put("SCIENCES_TECHNO", Arrays.asList("SCT", "QLM", "DMV"));
         // Collège : la sixième garde « sciences et technologie », le cycle 4 les sépare.
         TEACHINGS.put("SVT", Arrays.asList("SVT", "SCT", "QLM"));
-        TEACHINGS.put("PHYSIQUE_CHIMIE", Arrays.asList("PHC", "SCT", "QLM"));
         TEACHINGS.put("TECHNOLOGIE", Arrays.asList("TEC", "SCT", "QLM"));
         TEACHINGS.put("DOCUMENTATION", Collections.singletonList("EMI"));
+        // Classes préparatoires (programmes-cpge) : MPSI.MAT.2.3 → MAT, ECG.ESH.1.2 → ESH. Exercizer n'a
+        // pas de matière « informatique » : elle va avec SNT et les sciences de l'ingénieur.
+        TEACHINGS.put("FRANCAIS", Arrays.asList("FRA", "LAN", "FPH", "LPH"));
+        TEACHINGS.put("PHILOSOPHIE", Arrays.asList("PHI", "FPH", "LPH"));
+        TEACHINGS.put("MATHEMATIQUES", Arrays.asList("MAT", "OUM", "MAP", "MAA"));
+        TEACHINGS.put("PHYSIQUE_CHIMIE", Arrays.asList("PHC", "SCT", "QLM", "PHY", "CHI"));
+        TEACHINGS.put("SI", Arrays.asList("SII", "INF", "INO"));
+        TEACHINGS.put("SNT", Arrays.asList("INF", "INO"));
+        TEACHINGS.put("BIOTECH_ST2S", Collections.singletonList("BIO"));
+        TEACHINGS.put("SES", Collections.singletonList("ESH"));
+        TEACHINGS.put("HISTOIRE_GEO", Arrays.asList("HGE", "RTE", "HGG", "HIS", "GEO"));
+        TEACHINGS.put("ECO_GESTION", Arrays.asList("DRE", "MGT"));
+        TEACHINGS.put("DROIT", Collections.singletonList("DRE"));
+        TEACHINGS.put("LCA", Collections.singletonList("LCA"));
+        TEACHINGS.put("ARTS_PLASTIQUES", Arrays.asList("APL", "AAR", "HDA", "ART"));
+        TEACHINGS.put("EDUCATION_MUSICALE", Arrays.asList("EMU", "AAR", "HDA", "ART"));
     }
 
     private ProgrammeSql() {}
