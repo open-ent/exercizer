@@ -1234,6 +1234,7 @@
   "exercizer.ai.correct.apply.all": "Apply the [[count]] suggestions",
   "exercizer.ai.correct.suggest": "AI suggestion",
   "exercizer.ai.correct.empty": "Empty answer: nothing to suggest.",
+  "exercizer.ai.correct.skipped": "The AI did not suggest anything for this answer: ask again.",
   "exercizer.ai.correct.proposal": "AI suggestion",
   "exercizer.ai.correct.confidence.low": "To check",
   "exercizer.ai.correct.confidence.medium": "Medium confidence",

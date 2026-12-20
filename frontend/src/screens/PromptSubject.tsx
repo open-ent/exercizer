@@ -7,7 +7,6 @@ import {
   Input,
   Label,
   LoadingScreen,
-  Select,
   TextArea,
   useHasWorkflow,
 } from '@open-ent/react';
@@ -119,19 +118,22 @@ export function PromptSubject() {
         <p className="mb-24">{t('exercizer.ai.prompt.intro')}</p>
         <div className="grid gap-16">
           <div className="g-col-12 g-col-md-4">
-            <p className="form-label mb-8">{t('exercizer.ai.prompt.level')}</p>
-            <Select
-              block
-              size="md"
-              aria-label={t('exercizer.ai.prompt.level')}
-              options={levelOptions}
-              selectedValue={levelOptions.find((option) => option.value === prompt.level)}
-              onValueChange={(option) => {
-                const value = typeof option === 'string' ? option : option?.value ?? '';
-                if (value !== prompt.level) update({ level: String(value) });
-              }}
-              placeholderOption={prompt.level || t('exercizer.ai.prompt.level.any')}
-            />
+            {/* Liste native : le Select du socle ne porte pas de nom accessible. */}
+            <FormControl id={`${id}-level`}>
+              <Label>{t('exercizer.ai.prompt.level')}</Label>
+              <select
+                id={`${id}-level`}
+                className="form-select"
+                value={prompt.level}
+                onChange={(event) => update({ level: event.target.value })}
+              >
+                {levelOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </FormControl>
           </div>
           <div className="g-col-12 g-col-md-4">
             <FormControl id={`${id}-subject`}>

@@ -63,6 +63,13 @@ const scoresOf = (grainCopies: GrainCopy[]) => {
   return { calculated_score: calculated, final_score: final };
 };
 
+/** Le texte d'une réponse rédigée, sans balises : vide, l'IA n'a rien à proposer. */
+const answerText = (grainCopy?: GrainCopy) =>
+  (grainCopy?.grain_copy_data?.custom_copy_data?.filled_answer ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+
 export function CorrectCopy() {
   const { subjectCopyId: param } = useParams();
   const subjectCopyId = Number(param);
@@ -78,6 +85,8 @@ export function CorrectCopy() {
   const [asking, setAsking] = useState<Set<number | 'all'>>(new Set());
   /** Réponses vides : l'IA n'a rien à proposer. */
   const [unanswered, setUnanswered] = useState<Set<number>>(new Set());
+  /** Réponses non vides pour lesquelles l'IA n'a rien rendu : à redemander. */
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
 
   const copiesQuery = useQuery({
     queryKey: ['exercizer', 'copies', 'teacher'],
@@ -232,9 +241,19 @@ export function CorrectCopy() {
       const received = new Map(result.suggestions.map((suggestion) => [suggestion.id, suggestion]));
       setSuggestions((current) => ({ ...current, ...Object.fromEntries(received) }));
       const requested = ids ?? openAnswers.map((grainCopy) => grainCopy.id);
+      // Sans proposition : la réponse est vide, ou l'IA l'a passée (à redemander, pas « vide »).
+      const missing = requested.filter((id) => !received.has(id));
+      const blank = (id: number) => !answerText(grainCopies.find((grainCopy) => grainCopy.id === id));
       setUnanswered((current) => {
         const next = new Set(current);
-        for (const id of requested) if (!received.has(id)) next.add(id);
+        for (const id of requested) next.delete(id);
+        for (const id of missing) next.add(id);
+        return next;
+      });
+      setSkipped((current) => {
+        const next = new Set(current);
+        for (const id of requested) next.delete(id);
+        for (const id of missing) if (!blank(id)) next.add(id);
         return next;
       });
     } catch (cause) {
@@ -526,7 +545,8 @@ export function CorrectCopy() {
                 ? {
                     suggestion: suggestions[grainCopy.id],
                     loading: asking.has(grainCopy.id) || asking.has('all'),
-                    empty: unanswered.has(grainCopy.id),
+                    empty: unanswered.has(grainCopy.id) && !skipped.has(grainCopy.id),
+                    skipped: skipped.has(grainCopy.id),
                     onRequest: () => void askAi([grainCopy.id]),
                     onApply: (suggestion, withComment) => apply([{ grainCopy, suggestion, withComment }]),
                     onDismiss: () => dismiss(grainCopy.id),

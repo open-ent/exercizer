@@ -1234,6 +1234,7 @@
   "exercizer.ai.correct.apply.all": "Appliquer les [[count]] propositions",
   "exercizer.ai.correct.suggest": "Suggestion de l’IA",
   "exercizer.ai.correct.empty": "Réponse vide : rien à proposer.",
+  "exercizer.ai.correct.skipped": "L’IA n’a rien proposé pour cette réponse : redemandez la suggestion.",
   "exercizer.ai.correct.proposal": "Proposition de l’IA",
   "exercizer.ai.correct.confidence.low": "À vérifier",
   "exercizer.ai.correct.confidence.medium": "Confiance moyenne",

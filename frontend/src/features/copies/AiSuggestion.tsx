@@ -10,6 +10,8 @@ export interface AiSuggestionState {
   loading: boolean;
   /** La réponse est vide : rien à proposer. */
   empty?: boolean;
+  /** La réponse n'est pas vide, mais l'IA n'a rien proposé : à redemander. */
+  skipped?: boolean;
   onRequest: () => void;
   onApply: (suggestion: AiCorrectionSuggestion, withComment: boolean) => void;
   onDismiss: () => void;
@@ -33,7 +35,7 @@ export function AiSuggestion({
   hasComment: boolean;
 }) {
   const { t } = useTranslation(['exercizer', 'common']);
-  const { suggestion, loading, empty } = state;
+  const { suggestion, loading, empty, skipped } = state;
 
   if (!suggestion) {
     return (
@@ -49,6 +51,7 @@ export function AiSuggestion({
           {t('exercizer.ai.correct.suggest')}
         </Button>
         {empty && <small className="text-muted">{t('exercizer.ai.correct.empty')}</small>}
+        {skipped && <small className="text-muted">{t('exercizer.ai.correct.skipped')}</small>}
       </div>
     );
   }
