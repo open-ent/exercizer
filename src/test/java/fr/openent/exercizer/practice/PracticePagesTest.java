@@ -84,6 +84,49 @@ public class PracticePagesTest {
 		assertEquals("ajouter-des-fractions", fractions.slug);
 	}
 
+	/** Le rangement d'un sujet aligné, dans cet ordre (celui des codes), aux énoncés donnés. */
+	private static SiteIndex.Entry placed(final String... items) {
+		final JsonArray tree = TREE.copy()
+				.add(node("auto", "mat", 0, "Domaine", "Automatismes"))
+				.add(node("a1", "auto", 1, "Objectif d’apprentissage", "Calculer de tête"))
+				.add(node("a2", "auto", 2, "Objectif d’apprentissage", "Convertir"))
+				.add(node("a3", "auto", 3, "Objectif d’apprentissage", "Estimer"))
+				.add(node("o4", "geo", 2, "Objectif d’apprentissage", "Construire un cercle"))
+				.add(node("cap", "hg", 0, "Domaine", "Capacités travaillées et méthodes acquises"))
+				.add(node("c1", "cap", 1, "Objectif d’apprentissage", "Situer une date"))
+				.add(node("voc", "his", 2, "Sous-domaine", "Notions et vocabulaire à maîtriser"))
+				.add(node("v1", "voc", 1, "Objectif d’apprentissage", "Empire"))
+				.add(node("v2", "voc", 2, "Objectif d’apprentissage", "Calife"))
+				.add(node("vieux", "hg", 9, "Domaine", "Programme de 2020 (jusqu’au 31/08/2027)"))
+				.add(node("p1", "vieux", 1, "Objectif d’apprentissage", "Ancien repère"))
+				.add(node("p2", "vieux", 2, "Objectif d’apprentissage", "Ancien thème"));
+		final JsonArray alignments = new JsonArray();
+		for (final String item : items) {
+			alignments.add(new JsonObject().put("id", item).put("code", item).put("label", "Notion " + item).put("programme", "p"));
+		}
+		final JsonObject subject = subject(9, "Sujet", 2, 11, "absent").put("alignments", alignments);
+		return SiteIndex.build(new JsonArray().add(subject), REFERENTIAL, tree).entry(9);
+	}
+
+	@Test
+	public void exerciseIsFiledUnderItsMostRepresentedChapter() {
+		// Le domaine le plus représenté, et non le premier ; sa première notion donne l'intitulé.
+		assertEquals("Espace et géométrie", placed("o1", "o2", "o4").domain);
+		assertEquals("Notion o2", placed("o1", "o2", "o4").notion);
+		// À égalité, le premier dans l'ordre des codes.
+		assertEquals("Nombres et calculs", placed("o1", "o2").domain);
+		assertEquals("Nombres et calculs", placed("absent", "o1").domain);
+		// Automatismes et capacités passent après tout chapitre, même plus nombreux…
+		assertEquals("Nombres et calculs", placed("a1", "a2", "a3", "o1").domain);
+		assertEquals("Histoire", placed("c1", "o3").domain);
+		// … de même, dans un domaine, « Notions et vocabulaire » après un vrai thème.
+		assertEquals("Thème 1 : Chrétientés et islam", placed("o3", "v1", "v2").theme);
+		// Un ancien programme ne sert qu'en dernier recours.
+		assertEquals("Capacités travaillées et méthodes acquises", placed("c1", "p1", "p2").domain);
+		assertEquals("Programme de 2020 (jusqu’au 31/08/2027)", placed("p1").domain);
+		assertEquals("Automatismes", placed("a1").domain);
+	}
+
 	@Test
 	public void labelsAndAddresses() {
 		final SiteIndex index = index();
