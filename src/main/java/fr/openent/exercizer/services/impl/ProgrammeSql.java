@@ -64,17 +64,19 @@ final class ProgrammeSql {
         TEACHINGS.put("EXPLORER_LE_MONDE", Arrays.asList("DMV", "RTE", "OUM"));
         TEACHINGS.put("SCIENCES_TECHNO", Arrays.asList("SCT", "QLM", "DMV"));
         // Collège : la sixième garde « sciences et technologie », le cycle 4 les sépare.
-        TEACHINGS.put("SVT", Arrays.asList("SVT", "SCT", "QLM"));
+        TEACHINGS.put("SVT", Arrays.asList("SVT", "SCT", "QLM", "ESC"));
         TEACHINGS.put("TECHNOLOGIE", Arrays.asList("TEC", "SCT", "QLM"));
         TEACHINGS.put("DOCUMENTATION", Collections.singletonList("EMI"));
         // Classes préparatoires (programmes-cpge) : MPSI.MAT.2.3 → MAT, ECG.ESH.1.2 → ESH. Exercizer n'a
         // pas de matière « informatique » : elle va avec SNT et les sciences de l'ingénieur.
         TEACHINGS.put("FRANCAIS", Arrays.asList("FRA", "LAN", "FPH", "LPH"));
         TEACHINGS.put("PHILOSOPHIE", Arrays.asList("PHI", "FPH", "LPH"));
-        TEACHINGS.put("MATHEMATIQUES", Arrays.asList("MAT", "OUM", "MAP", "MAA"));
-        TEACHINGS.put("PHYSIQUE_CHIMIE", Arrays.asList("PHC", "SCT", "QLM", "PHY", "CHI"));
-        TEACHINGS.put("SI", Arrays.asList("SII", "INF", "INO"));
-        TEACHINGS.put("SNT", Arrays.asList("SNT", "INF", "INO"));
+        // Lycée, première : MES (mathématiques intégrées à l'enseignement scientifique), ESC (enseignement
+        // scientifique, partagé entre physique-chimie et SVT), NSI (numérique et sciences informatiques).
+        TEACHINGS.put("MATHEMATIQUES", Arrays.asList("MAT", "OUM", "MAP", "MAA", "MES"));
+        TEACHINGS.put("PHYSIQUE_CHIMIE", Arrays.asList("PHC", "SCT", "QLM", "PHY", "CHI", "ESC"));
+        TEACHINGS.put("SI", Arrays.asList("SII", "INF", "INO", "NSI"));
+        TEACHINGS.put("SNT", Arrays.asList("SNT", "INF", "INO", "NSI"));
         TEACHINGS.put("BIOTECH_ST2S", Collections.singletonList("BIO"));
         TEACHINGS.put("SES", Arrays.asList("SES", "ESH"));
         TEACHINGS.put("HISTOIRE_GEO", Arrays.asList("HGE", "RTE", "HGG", "HIS", "GEO"));
