@@ -8,6 +8,7 @@ import fr.openent.exercizer.practice.AutomaticCorrection;
 import fr.openent.exercizer.practice.PracticePages;
 import fr.openent.exercizer.practice.PublicCopyData;
 import fr.openent.exercizer.practice.RateLimiter;
+import fr.openent.exercizer.practice.RefreshingValue;
 import fr.openent.exercizer.practice.SiteIndex;
 import fr.openent.exercizer.practice.StartTokens;
 import fr.openent.exercizer.services.ICatalogService;
@@ -22,7 +23,9 @@ import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.Either;
 import fr.wseduc.webutils.I18n;
 import fr.wseduc.webutils.request.RequestUtils;
+import io.vertx.core.Context;
 import io.vertx.core.Handler;
+import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
@@ -421,34 +424,32 @@ public class PublicCatalogController extends ControllerHelper {
 	private static final long INDEX_TTL_MS = 5 * 60 * 1000L;
 	/** Plafond de l'index : au-delà, le site public n'est plus une vitrine mais un catalogue. */
 	private static final int INDEX_MAX = 3000;
-	private static volatile SiteIndex siteIndex;
-	private static volatile long siteIndexBuilt;
+	/**
+	 * L'index du site : une seule reconstruction à la fois, l'ancien servi pendant qu'elle tourne. Un échec
+	 * est retenté au plus toutes les 30 s ; une reconstruction muette au-delà de 5 min est abandonnée.
+	 */
+	private static final RefreshingValue<SiteIndex> SITE_INDEX =
+			new RefreshingValue<>(INDEX_TTL_MS, 30_000L, 5 * 60_000L, System::currentTimeMillis);
 
 	/** Une publication ou un retrait du site public : l'index se reconstruit à la prochaine page. */
 	public static void invalidateSiteIndex() {
-		siteIndexBuilt = 0;
+		SITE_INDEX.invalidate();
 	}
 
 	/**
 	 * L'index du site (exercices publics, référentiel, place dans le programme), gardé en mémoire
-	 * {@value #INDEX_TTL_MS} ms. Si sa reconstruction échoue, l'ancien sert encore.
+	 * {@value #INDEX_TTL_MS} ms puis reconstruit en arrière-plan ; si la reconstruction échoue, l'ancien sert
+	 * encore. Seule la toute première page attend la construction.
 	 */
 	private void withIndex(final HttpServerRequest request, final Handler<SiteIndex> handler) {
-		final SiteIndex cached = siteIndex;
-		if (cached != null && System.currentTimeMillis() - siteIndexBuilt < INDEX_TTL_MS) {
-			handler.handle(cached);
-			return;
-		}
-		buildIndex(index -> {
-			if (index != null) {
-				siteIndex = index;
-				siteIndexBuilt = System.currentTimeMillis();
-				handler.handle(index);
-			} else if (cached != null) {
-				handler.handle(cached);
-			} else {
-				renderError(request);
-			}
+		final Context context = Vertx.currentContext();
+		SITE_INDEX.get(done -> buildIndex(done::accept), index -> {
+			final Runnable deliver = () -> {
+				if (index != null) handler.handle(index);
+				else renderError(request);
+			};
+			if (context == null || Vertx.currentContext() == context) deliver.run();
+			else context.runOnContext(v -> deliver.run());
 		});
 	}
 
