@@ -2,6 +2,7 @@ import { Alert, Button, Checkbox, FormControl, Input } from '@open-ent/react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AssociationSide, placeLabel } from '../../association';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { GRAIN } from '../../grains';
 import { GrainAnswer, GrainCustomCopyData } from '../../types';
@@ -237,8 +238,11 @@ function QcmFields({ data, onChange, readOnly }: FieldProps) {
  * un écran tactile il n'y a plus deux parcours à maintenir. Les données enregistrées sont les
  * mêmes — `filled_answer_list`, avec les étiquettes choisies.
  *
- * Une étiquette déjà posée ailleurs ne réapparaît pas dans les autres listes : c'est ce
- * qu'assurait `resetPossibleAnswerLeftList` en retirant du tas ce qui était utilisé.
+ * Chaque liste propose TOUTES les étiquettes. L'ancienne IHM retirait du tas ce qui était déjà
+ * posé (`resetPossibleAnswerLeftList`) : la dernière liste n'offrait alors plus qu'un choix, la
+ * réponse, et la dernière association se trouvait donnée. Une étiquette reste unique : choisie
+ * dans une ligne alors qu'elle est posée dans une autre, elle ÉCHANGE sa place avec l'étiquette
+ * de la ligne courante.
  */
 function AssociationFields({ data, onChange, readOnly }: FieldProps) {
   const { t } = useTranslation(['exercizer', 'common']);
@@ -250,25 +254,12 @@ function AssociationFields({ data, onChange, readOnly }: FieldProps) {
     ? (data.possible_answer_list ?? []).map((answer) => answer.text_right ?? '').filter(Boolean)
     : (data.all_possible_answer ?? []).map((answer) => answer.item).filter(Boolean);
 
-  const used = (side: 'text_left' | 'text_right') =>
-    answers.map((answer) => answer[side]).filter((value): value is string => !!value);
+  // Sans colonne de gauche, les deux côtés puisent dans le même tas ; avec, seule la droite
+  // est à composer.
+  const sides: AssociationSide[] = showLeft ? ['text_right'] : ['text_left', 'text_right'];
 
-  const choicesFor = (current: string | undefined, side: 'text_left' | 'text_right') => {
-    const taken = new Set([...used('text_left'), ...used('text_right')]);
-    if (current) taken.delete(current);
-    const remaining = allLabels.filter((label) => !taken.has(label));
-    // Sans colonne de gauche, les deux côtés puisent dans le même tas ; avec, seule la droite
-    // est à composer.
-    return side === 'text_left' && showLeft ? [] : remaining;
-  };
-
-  const set = (index: number, side: 'text_left' | 'text_right', value: string) =>
-    onChange({
-      ...data,
-      filled_answer_list: answers.map((item, i) =>
-        i === index ? { ...item, [side]: value || undefined } : item,
-      ),
-    });
+  const set = (index: number, side: AssociationSide, value: string) =>
+    onChange({ ...data, filled_answer_list: placeLabel(answers, index, side, value, sides) });
 
   if (allLabels.length === 0) {
     return <Alert type="warning">{t('exercizer.subject.empty')}</Alert>;
@@ -284,7 +275,7 @@ function AssociationFields({ data, onChange, readOnly }: FieldProps) {
             <LabelSelect
               label={`${t('exercizer.grain.asso.responses.header1')} ${index + 1}`}
               value={answer.text_left ?? ''}
-              choices={choicesFor(answer.text_left, 'text_left')}
+              choices={allLabels}
               disabled={readOnly}
               onChange={(value) => set(index, 'text_left', value)}
             />
@@ -293,7 +284,7 @@ function AssociationFields({ data, onChange, readOnly }: FieldProps) {
           <LabelSelect
             label={`${t('exercizer.grain.asso.responses.header2')} ${index + 1}`}
             value={answer.text_right ?? ''}
-            choices={choicesFor(answer.text_right, 'text_right')}
+            choices={allLabels}
             disabled={readOnly}
             onChange={(value) => set(index, 'text_right', value)}
           />
