@@ -335,6 +335,7 @@ public class FolderServiceSqlImpl extends AbstractExercizerServiceSqlImpl implem
         // Les sections partent avec les grains (cf. SectionSql).
         SectionSql.copySectionsAndGrains(s, newSubjectId, fromSubjectId);
         CatalogSql.copyClassification(s, newSubjectId, fromSubjectId);
+        CatalogSql.copyOrigin(s, newSubjectId, fromSubjectId);
     }
 
 }

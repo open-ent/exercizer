@@ -13,7 +13,7 @@ import {
   reviewCatalogSubject,
 } from '../api';
 import { groupProposals, ratingStars } from '../catalog';
-import { AlignmentProposal, CatalogSubject } from '../types';
+import { AlignmentProposal, CatalogSubject, CatalogUsage } from '../types';
 
 /**
  * Qualité et confiance du catalogue (cf. sql/046-catalog-quality.sql) : les signaux d'usage d'un
@@ -32,17 +32,22 @@ function useRatingFormat() {
 export function UsageLine({
   subject,
 }: {
-  subject: Pick<CatalogSubject, 'copy_count' | 'structure_count' | 'rating_avg' | 'rating_count'>;
+  subject: Pick<CatalogSubject, 'copy_count' | 'structure_count' | 'rating_avg' | 'rating_count' | 'done_count'>;
 }) {
   const { t } = useTranslation(['exercizer', 'common']);
   const format = useRatingFormat();
   const copies = subject.copy_count ?? 0;
   const ratings = subject.rating_count ?? 0;
-  if (copies === 0 && ratings === 0) return null;
-  const parts = [
-    t('exercizer.catalog.usage.copies', { count: copies }),
-    t('exercizer.catalog.usage.structures', { count: subject.structure_count ?? 0 }),
-  ];
+  const done = subject.done_count ?? 0;
+  if (copies === 0 && ratings === 0 && done === 0) return null;
+  const parts =
+    copies > 0
+      ? [
+          t('exercizer.catalog.usage.copies', { count: copies }),
+          t('exercizer.catalog.usage.structures', { count: subject.structure_count ?? 0 }),
+        ]
+      : [];
+  if (done > 0) parts.push(t('exercizer.catalog.usage.done', { count: done }));
   return (
     <span className="small text-muted" data-testid="catalog-usage">
       {parts.join(' · ')}
@@ -57,6 +62,17 @@ export function UsageLine({
       )}
     </span>
   );
+}
+
+/** Ce que les élèves en ont fait : distributions, copies rendues, exercices terminés sur le site public. */
+function pupilUse(data: CatalogUsage): [string, number][] {
+  return (
+    [
+      ['exercizer.catalog.usage.distributions', data.distributions ?? 0],
+      ['exercizer.catalog.usage.submitted', data.copies_submitted ?? 0],
+      ['exercizer.catalog.usage.public', data.practice_completed ?? 0],
+    ] as [string, number][]
+  ).filter(([, count]) => count > 0);
 }
 
 /** Le choix d'une note de 1 à 5, en étoiles. */
@@ -146,6 +162,13 @@ export function UsagePanel({
           </>
         )}
       </p>
+      {pupilUse(data).length > 0 && (
+        <p className="small mb-8" data-testid="catalog-usage-pupils">
+          {pupilUse(data)
+            .map(([key, count]) => t(key, { count }))
+            .join(' · ')}
+        </p>
+      )}
       {data.rating_count > 0 && data.rating_avg != null && (
         <p className="small mb-8">
           <span aria-hidden="true" className="text-warning">

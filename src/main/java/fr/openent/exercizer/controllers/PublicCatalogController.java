@@ -8,6 +8,7 @@ import fr.openent.exercizer.practice.AutomaticCorrection;
 import fr.openent.exercizer.practice.PracticePages;
 import fr.openent.exercizer.practice.PublicCopyData;
 import fr.openent.exercizer.practice.RateLimiter;
+import fr.openent.exercizer.usage.UsageJournal;
 import fr.openent.exercizer.practice.RefreshingValue;
 import fr.openent.exercizer.practice.SiteIndex;
 import fr.openent.exercizer.practice.StartTokens;
@@ -266,8 +267,15 @@ public class PublicCatalogController extends ControllerHelper {
 		final Long id = idParam(request);
 		if (id == null) return;
 		practiceService.isPublic(id, isPublic -> {
-			if (!isPublic) notFound(request);
-			else renderJson(request, new JsonObject().put("start_token", StartTokens.issue(id)));
+			if (!isPublic) {
+				notFound(request);
+				return;
+			}
+			final boolean robot = UsageJournal.robot(request.headers().get("User-Agent"));
+			UserUtils.getUserInfos(eb, request, user -> {
+				renderJson(request, new JsonObject().put("start_token", StartTokens.issue(id)));
+				if (!robot) UsageJournal.practiceStart(id, user);
+			});
 		});
 	}
 
@@ -818,6 +826,11 @@ public class PublicCatalogController extends ControllerHelper {
 	private void record(final HttpServerRequest request, final UserInfos user, final Long subjectId,
 						final JsonObject result, final JsonArray given, final Integer duration) {
 		if (user == null) {
+			// Rien n'est enregistré pour un visiteur ; il compte seulement dans la consommation, s'il a
+			// bien ouvert l'exercice (jeton de départ valide) : un envoi direct de réponses ne compte pas.
+			if (duration != null && !UsageJournal.robot(request.headers().get("User-Agent"))) {
+				UsageJournal.anonymousCompletion(subjectId, result.getDouble("score"), result.getDouble("max_score"));
+			}
 			renderJson(request, result.put("recorded", false));
 			return;
 		}

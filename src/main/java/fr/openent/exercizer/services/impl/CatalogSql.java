@@ -45,7 +45,10 @@ final class CatalogSql {
                 "CROSS JOIN LATERAL unnest(c.structure_ids) AS st WHERE c.catalog_subject_id = s.id) AS structure_count, " +
                 "(SELECT round(avg(r.rating), 1)::float8 FROM " + SCHEMA + "subject_catalog_review AS r " +
                 "WHERE r.catalog_subject_id = s.id) AS rating_avg, " +
-                "(SELECT count(*) FROM " + SCHEMA + "subject_catalog_review AS r WHERE r.catalog_subject_id = s.id) AS rating_count";
+                "(SELECT count(*) FROM " + SCHEMA + "subject_catalog_review AS r WHERE r.catalog_subject_id = s.id) AS rating_count, " +
+                // Fait par des élèves : copies rendues dans l'ENT et exercices terminés sur le site public (sql/058).
+                "(SELECT count(*) FROM " + SCHEMA + "usage_event AS ue WHERE ue.origin_subject_id = s.id " +
+                "AND ue.kind IN ('copy_submitted', 'practice_completed')) AS done_count";
     }
 
     /**
@@ -60,6 +63,17 @@ final class CatalogSql {
                         SCHEMA + "subject AS n WHERE c.id = ? AND n.id = ? AND c.owner <> ?",
                 new JsonArray().add(userId).add(structures == null ? "" : String.join(",", structures))
                         .add(catalogSubjectId).add(newSubjectId).add(userId));
+    }
+
+    /**
+     * Un sujet dupliqué garde le sujet du catalogue dont il descend (cf. sql/058-usage-journal.sql) :
+     * ses distributions et ses copies comptent pour ce sujet et pour son pack. La reprise depuis le
+     * catalogue, elle, est posée par le déclencheur de subject_catalog_copy.
+     */
+    static void copyOrigin(final SqlStatementsBuilder s, final Number newSubjectId, final Number fromSubjectId) {
+        s.prepared("UPDATE " + SCHEMA + "subject AS n SET catalog_origin_id = f.catalog_origin_id FROM " + SCHEMA +
+                        "subject AS f WHERE n.id = ? AND f.id = ? AND f.catalog_origin_id IS NOT NULL",
+                new JsonArray().add(newSubjectId).add(fromSubjectId));
     }
 
     /** Recopie les niveaux et les matières d'un sujet sur un autre. */

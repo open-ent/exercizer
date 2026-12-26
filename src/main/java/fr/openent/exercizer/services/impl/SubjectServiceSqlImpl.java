@@ -367,6 +367,7 @@ public class SubjectServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
 							duplicateSubjectDocuments(s, newSubjectId, fromSubjectId, false );
 							duplicationGrain(s, newSubjectId, fromSubjectId);
 							CatalogSql.copyClassification(s, newSubjectId, fromSubjectId);
+							CatalogSql.copyOrigin(s, newSubjectId, fromSubjectId);
 						}
 						sql.transaction(s.build(), SqlResult.validUniqueResultHandler(0, handler));
 					} else {

@@ -37,6 +37,7 @@ import org.entcore.common.http.BaseServer;
 import org.entcore.common.notification.TimelineHelper;
 import org.entcore.common.service.impl.SqlCrudService;
 import org.entcore.common.share.impl.SqlShareService;
+import fr.openent.exercizer.usage.UsageResolver;
 import org.entcore.common.sql.SqlConf;
 import org.entcore.common.sql.SqlConfs;
 import org.entcore.common.storage.Storage;
@@ -151,6 +152,7 @@ public class Exercizer extends BaseServer {
             addController(new GrainTypeController());
             addController(new SectionController());
             addController(new CatalogController());
+            addController(new UsageController());
             // Site public d'entraînement : routes toujours déclarées, mais 404 tant que
             // public-catalog.enabled n'est pas vrai dans la configuration (éteint par défaut).
             fr.openent.exercizer.services.impl.PracticeServiceSqlImpl.configure(config.getJsonObject("public-catalog"));
@@ -211,6 +213,8 @@ public class Exercizer extends BaseServer {
                 log.fatal("[Exercizer] Invalid cron expression.", e);
                 vertx.close();
             }
+            // Journal d'usage (sql/058) : profil et établissements des acteurs, effacement à 13 mois.
+            new UsageResolver(vertx).schedule(config.getLong("usage-resolver-period-seconds", 300L));
             return Future.succeededFuture();
         });
     }

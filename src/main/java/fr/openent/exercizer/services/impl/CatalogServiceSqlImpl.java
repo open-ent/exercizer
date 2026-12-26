@@ -490,7 +490,10 @@ public class CatalogServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
                 "(SELECT count(*) FROM " + S + "subject_catalog_copy AS c WHERE c.catalog_subject_id = s.id " +
                 "AND c.structure_ids && string_to_array(?, ',')::varchar[]) AS my_structures, " +
                 "(s.owner <> ? AND EXISTS (SELECT 1 FROM " + S + "subject_catalog_copy AS c " +
-                "WHERE c.catalog_subject_id = s.id AND c.user_id = ?)) AS can_review " +
+                "WHERE c.catalog_subject_id = s.id AND c.user_id = ?)) AS can_review, " +
+                "(SELECT count(*) FROM " + S + "usage_event AS ue WHERE ue.origin_subject_id = s.id AND ue.kind = 'distribution') AS distributions, " +
+                "(SELECT count(*) FROM " + S + "usage_event AS ue WHERE ue.origin_subject_id = s.id AND ue.kind = 'copy_submitted') AS copies_submitted, " +
+                "(SELECT count(*) FROM " + S + "usage_event AS ue WHERE ue.origin_subject_id = s.id AND ue.kind = 'practice_completed') AS practice_completed " +
                 "FROM " + S + "subject AS s WHERE s.id = ? AND " + CATALOG_GUARD;
         final JsonArray values = new JsonArray().add(structures).add(user.getUserId()).add(user.getUserId())
                 .add(catalogSubjectId);
@@ -518,6 +521,9 @@ public class CatalogServiceSqlImpl extends AbstractExercizerServiceSqlImpl imple
                                 .put("rating_avg", usage.getValue("rating_avg"))
                                 .put("rating_count", usage.getLong("rating_count", 0L))
                                 .put("can_review", usage.getBoolean("can_review", false))
+                                .put("distributions", usage.getLong("distributions", 0L))
+                                .put("copies_submitted", usage.getLong("copies_submitted", 0L))
+                                .put("practice_completed", usage.getLong("practice_completed", 0L))
                                 .put("reviews", reviews.right().getValue())));
                     }));
         }));

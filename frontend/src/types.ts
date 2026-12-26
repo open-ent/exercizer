@@ -426,6 +426,8 @@ export interface CatalogSubject extends Classification {
   /** Signaux d'usage : copies faites depuis le catalogue, établissements qui l'ont copié, avis. */
   copy_count?: number;
   structure_count?: number;
+  /** Copies rendues et exercices terminés sur le site public, toutes reprises confondues (sql/058). */
+  done_count?: number;
   /** Note moyenne sur 5, au dixième ; null sans avis. */
   rating_avg?: number | null;
   rating_count?: number;
@@ -465,6 +467,10 @@ export interface CatalogUsage {
   /** L'usager a copié le sujet et n'en est pas l'auteur. */
   can_review: boolean;
   reviews: CatalogReview[];
+  /** Journal d'usage (sql/058) : le sujet et toutes ses reprises. */
+  distributions?: number;
+  copies_submitted?: number;
+  practice_completed?: number;
 }
 
 /** Un rattachement proposé dans la file de validation des modérateurs. */
